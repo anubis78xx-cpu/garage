@@ -49,7 +49,8 @@
     border: 1.5px solid var(--ink); background: var(--ink); color: var(--bg); border-radius: 22px; padding: 9px 18px; font-weight: 600; }
   #planBtn { position: absolute; left: 10px; bottom: 36px; display: none; }
   #dessousBtn { position: absolute; left: 10px; bottom: 36px; }
-  #vue.mode3d #dessousBtn { display: none; }
+  #filtresBtn { position: absolute; left: 10px; bottom: 88px; }
+  #vue.mode3d #dessousBtn, #vue.mode3d #filtresBtn { display: none; }
   #nomsBtn { display: none; }
   #bulle { position: absolute; left: 0; top: 0; display: none; transform-origin: 50% 100%; white-space: nowrap; z-index: 2;
     border: 1.5px solid var(--ink); background: var(--bg); border-radius: 12px; padding: 6px 10px; font-size: 14px; font-weight: 700;
@@ -134,20 +135,26 @@
   #eclSchema img { width: 100%; display: block; border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; margin-bottom: 8px; }
   #eclSchema small { display: block; margin: 0 0 12px; color: #555; }
   #eclSvg { display: block; width: 100%; height: auto; border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; touch-action: pan-y; }
-  #eclSvg .w { fill: #fff; stroke: #111; stroke-width: 1.5; }
-  #eclSvg .g { fill: #d9d9d9; stroke: #111; stroke-width: 1.3; }
-  #eclSvg .k { fill: #111; stroke: #111; }
-  #eclSvg .n { fill: none; stroke: #111; stroke-width: 1.3; }
-  #eclSvg .h { fill: url(#hatch); stroke: #111; stroke-width: 1.3; }
-  #eclSvg .d { stroke-dasharray: 5 4; }
-  #eclSvg .ln { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
-  #eclSvg .tx { font: 600 11px system-ui, sans-serif; fill: #111; }
+  .esvg .w { fill: #fff; stroke: #111; stroke-width: 1.5; }
+  .esvg .g { fill: #d9d9d9; stroke: #111; stroke-width: 1.3; }
+  .esvg .k { fill: #111; stroke: #111; }
+  .esvg .n { fill: none; stroke: #111; stroke-width: 1.3; }
+  .esvg .h { fill: url(#hatch); stroke: #111; stroke-width: 1.3; }
+  .esvg .bl { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+  .schema { border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; margin: 0 0 12px; padding: 0; overflow: hidden; width: 100%; display: block; color: #111; text-align: left; }
+  .schema svg { display: block; width: 100%; height: auto; }
+  .schema .mk circle { fill: #111; stroke: #fff; stroke-width: 2; }
+  .schema b { display: block; padding: 10px 12px; border-top: 1.5px solid var(--ink); }
+  .schema i { display: block; padding: 6px 12px 0; font-style: normal; font-size: 14px; }
+  .esvg .d { stroke-dasharray: 5 4; }
+  .esvg .ln { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
+  .esvg .tx { font: 600 11px system-ui, sans-serif; fill: #111; }
   #eclSvg .part { transition: transform .7s cubic-bezier(.4,.1,.2,1); }
   body.notr #eclSvg .part { transition: none; }
   #eclSvg .part.cur .w, #eclSvg .part.cur .g { stroke-width: 2.6; }
   #eclSvg .part.cur .ln { stroke-width: 3.2 !important; }
   #eclSvg .mk circle { fill: #111; stroke: #fff; stroke-width: 2; }
-  #eclSvg .mk text { font: 700 11px system-ui, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; }
+  #eclSvg .mk text, .schema .mk text { font: 700 11px system-ui, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; }
   #eclSvg .part.sel .mk circle, #eclSvg .part.cur .mk circle { fill: #fff; stroke: #111; stroke-width: 2.5; }
   #eclSvg .part.sel .mk text, #eclSvg .part.cur .mk text { fill: #111; }
   .steps { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }
@@ -209,6 +216,7 @@
     <button id="capotBtn" onclick="fermerMode()">Fermer le capot</button>
     <button id="planBtn" class="ico" onclick="ouvrirPlan()">Plan à plat</button>
     <button id="dessousBtn" class="ico" onclick="ouvrirDessous()">Dessous</button>
+    <button id="filtresBtn" class="ico" onclick="ouvrirFiltres()">Filtres</button>
     <div class="hint" id="hint">Touche la voiture : capot, porte, roue ou pare-chocs</div>
   </div>
 </section>
@@ -234,7 +242,7 @@
   </header>
   <div class="scroll">
     <div id="eclSchema"></div>
-    <svg id="eclSvg"></svg>
+    <svg id="eclSvg" class="esvg"></svg>
     <div class="steps">
       <button class="ico" onclick="eclPas(-1)" aria-label="Étape précédente">◀</button>
       <b id="eclNum">Démonté</b>
@@ -277,6 +285,7 @@
 <script src="eclates107.js"></script>
 <script src="eclatesPanda.js"></script>
 <script src="eclates2.js"></script>
+<script src="eclates3.js"></script>
 <script src="garage3d.js"></script>
 <script src="voitures3d.js"></script>
 <script src="moteur3d.js"></script>
@@ -609,6 +618,8 @@ const VUES = {
   dessous: () => ({ yaw: -Math.PI / 2, pitch: -1.38, zoom: 1.75, look: [0, 0, .25] }),
 };
 const vueInterieur = () => ({ ...VUES[part ? part.type : "interieur"](part || { avant: true }), ins: 1 });
+const FILTRES = ["Vidange", "Filtre à air", "Filtre à gazole", "Filtre à essence", "Filtre d'habitacle"];
+window.ouvrirFiltres = () => ouvrirZone("Changer les filtres", FILTRES.map(f => { const x = CAR.pages.entretien.sections.find(q => q.title.startsWith(f)); return x && x.id; }).filter(Boolean), "filtres");
 window.ouvrirDessous = () => ouvrirPartie("dessous", true, 1);
 window.fermerMode = () => insideMode ? fermerInterieur() : fermerCapot();
 // opens what was touched on the car, like the engine under the hood: cabin (front or rear), behind a wheel, behind a bumper
@@ -693,7 +704,7 @@ const ECL_DE = {
   refroid: ["refroid"], collecteur: ["echappement", "turbo"], turbo: ["turbo", "echappement"], lambda: ["echappement"], dessous: ["echappement"],
   freins_av: ["frein_av"], frein: ["frein_av", "frein_ar"], freins_ar: ["frein_ar", "moyeu_ar"], susp_av: ["susp_av", "triangle", "biellette"],
   direction: ["direction", "cardan", "susp_av"], susp_ar: ["susp_ar", "moyeu_ar"],
-  huile: ["vidange"], gazole: ["filtre_gazole"], prechauffage: ["prechauffage"], injecteurs: ["injecteur"], egr: ["egr"],
+  huile: ["vidange", "filtre_huile"], gazole: ["filtre_gazole"], prechauffage: ["prechauffage"], injecteurs: ["injecteur"], egr: ["egr"],
   cache: ["cache_culbuteurs"], phares: ["phare"], phare_d: ["phare"], phare_g: ["phare"], feux_ar: ["feux_ar"], essuie: ["essuie_glace"],
   capteurs: ["turbo"],
 };
@@ -793,7 +804,7 @@ function ouvrirEclate(eid, noPush) {
     if (t) for (const m of t.sec.md.matchAll(/!\[([^\]]*)\]\((img\/[^)]+\.webp)\)/g))
       if ((!ECL.img || new RegExp(ECL.img).test(m[2])) && !imgs.some(i => i[1] === m[2])) imgs.push([m[1], m[2]]); }
   $("eclSchema").innerHTML = imgs.map(([a, src]) => `<img src="${esc(src)}" alt="${esc(a)}" data-zoom="1">`).join("") + (imgs.length ? "<small>Touche le schéma pour l'agrandir. Dessous : les pièces une par une.</small>" : "");
-  $("eclLeg").innerHTML = parts.map(p => {
+  $("eclLeg").innerHTML = [...parts].sort((a, b) => a.n - b.n).map(p => {
     const f = ficheDe(p.fiche);
     return `<button data-n="${p.n}"><span class="num">${p.n}</span><span>${esc(p.name)}<small>${esc(p["desc" + carId] || p.desc)}</small>${f ? `<span class="go" data-sid="${esc(f)}">Ouvrir la fiche</span>` : ""}</span></button>`;
   }).join("");
@@ -1022,12 +1033,23 @@ function ouvrirFiche(sid, noPush) {
   const autres = f.page.sections.filter(s => s.id !== sid)
     .map(s => `<button class="row" data-sid="${esc(s.id)}">${esc(s.title)}</button>`).join("");
   $("ficheCorps").dataset.cur = sid;
-  $("ficheCorps").innerHTML = `<h2>${esc(f.sec.title)}</h2><div class="from">${esc(f.page.title)}</div>${rendre(f.sec.md)}`
+  // the drawing in relief of this job, right after the makers' plates and before the text
+  const vue = Object.keys(ECLATES).find(e => ECLATES[e].pour && eclDispo(e) && ficheDe(ECLATES[e].pour) === sid);
+  let corps = rendre(f.sec.md);
+  if (vue) { const i = corps.search(/<(ul|ol)[ >]/), k = i < 0 ? 0 : i; corps = corps.slice(0, k) + schemaDe(vue) + corps.slice(k); }
+  $("ficheCorps").innerHTML = `<h2>${esc(f.sec.title)}</h2><div class="from">${esc(f.page.title)}</div>${corps}`
     + blocPhotos(`${carId}|fiche|${f.suf}|${f.sec.title}`)
     + (autres ? `<div class="more"><h3>Dans la même fiche</h3>${autres}</div>` : "");
   remplirPhotos($("ficheCorps").querySelector(".photos"));
   $("ficheCorps").scrollTop = 0;
   show("fiche");
+  const sv = $("ficheCorps").querySelector(".schema svg");
+  if (sv) { const b = sv.getBBox(); if (b.width) sv.setAttribute("viewBox", [b.x - 12, b.y - 12, b.width + 24, b.height + 24].map(n => n.toFixed(0)).join(" ")); }
+}
+function schemaDe(eid) {
+  const E = ECLATES[eid], ps = E.parts.filter(p => !p.only || p.only === carId);
+  return `<button class="schema" data-ecl="${eid}"><svg class="esvg" viewBox="0 0 ${E.vb[0]} ${E.vb[1]}">${ps.map(p => `<g transform="translate(${p.moves.reduce((s, m) => s + m[1], 0).toFixed(1)} ${p.moves.reduce((s, m) => s + m[2], 0).toFixed(1)})">${p.svg}<g class="mk"><circle cx="${p.m[0]}" cy="${p.m[1]}" r="9"/><text x="${p.m[0]}" y="${p.m[1]}">${p.n}</text></g></g>`).join("")}</svg>`
+    + [...ps].sort((a, b) => a.n - b.n).map(p => `<i><strong>${p.n}</strong> ${esc(p.name)}</i>`).join("") + `<b>Voir le montage étape par étape</b></button>`;
 }
 $("sheetBox").addEventListener("click", e => {
   const img = e.target.closest("img[data-zoom]");
@@ -1040,6 +1062,8 @@ $("eclSchema").addEventListener("click", e => {
 $("ficheCorps").addEventListener("click", e => {
   const img = e.target.closest("img[data-zoom]");
   if (img) { $("zoomImg").src = img.src; $("zoom").classList.add("on"); return; }
+  const sch = e.target.closest("[data-ecl]");
+  if (sch) return ouvrirEclate(sch.dataset.ecl);
   const row = e.target.closest("button[data-sid]");
   if (row) return ouvrirFiche(row.dataset.sid);
   const wl = e.target.closest("[data-page]");
@@ -1222,6 +1246,11 @@ window.autoTest = function () {
     }
     for (const z of Object.keys(ECL_DE)) for (const e of ECL_DE[z]) if (!ECLATES[e]) errors.push(`vue éclatée inconnue ${e}`);
     // search from the car view: opens the list, finds the oil change with a highlighted excerpt
+    while (window.retour()) { /* back to the car choice */ }
+    ouvrirVoiture(id); ouvrirFiltres();
+    if ($("sheetBox").querySelectorAll("button.row").length !== 4) errors.push(`${id} : il n'y a pas 4 filtres`);
+    $("sheet").classList.remove("on");
+    for (const f of id === "107" ? FILTRES.filter(x => x !== "Filtre à essence") : ["Filtre d'habitacle"]) { ouvrirFiche(ficheDe(["entretien", f])); if (!$("ficheCorps").querySelector(".schema svg g")) errors.push(`${id} : ${f} sans schéma`); }
     while (window.retour()) { /* back to the car choice */ }
     ouvrirVoiture(id); chercherDepuisVue();
     if (!$("liste").classList.contains("on")) errors.push(`${id} : la recherche n'ouvre pas la liste`);
