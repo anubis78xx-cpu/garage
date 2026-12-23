@@ -1,4 +1,4 @@
-/* The filters, drawn in relief. Read from the makers' plates (fuel, oil, air) and from the Oscaro guides for the
+/* The filters, drawn in relief by us (not maker's drawings). Read from the makers' plates (fuel, oil, air) and from the Oscaro guides for the
    1.4 HDi in the Citroën C2. "pour" = the fiche that shows this drawing. No hatch pattern here: these drawings
    are also shown inside the fiches. */
 (function () {
@@ -95,7 +95,7 @@
 
   /* -------------------------------------------- cabin filter, both cars */
   const H = iso(250, 150), out = d => [-d * .866, d * .5];
-  const habitacle = (car, sub, d1, d3, devant) => ({
+  const habitacle = (car, sub, d1, d3) => ({
     car, pour: ["entretien", "Filtre d'habitacle"], title: "Filtre d'habitacle", sub, vb: [480, 420],
     parts: [
       { n: 2, name: "Filtre d'habitacle", desc: "Flèche du neuf dans le même sens que sur l'ancien.",
@@ -105,18 +105,33 @@
         svg: box(H, 0, 0, 0, 160, 100, 66) + poly([H(12, 100, 50), H(148, 100, 50), H(148, 100, 16), H(12, 100, 16)], "k"), m: H(160, 20, 26), moves: [] },
       { n: 3, name: "Couvercle à clips", desc: d3,
         svg: box(H, 6, 100, 10, 148, 6, 46) + [H(30, 106, 34), H(130, 106, 34)].map(v => poly([[v[0] - 5, v[1] - 9], [v[0] + 5, v[1] - 4], [v[0] + 5, v[1] + 8], [v[0] - 5, v[1] + 3]], "g")).join(""),
-        m: H(80, 106, 34), moves: [[2, ...out(devant ? 200 : 250)]], fiche: ["entretien", "Filtre d'habitacle"] },
-      devant ? { n: 4, name: "Boîte à gants", desc: "Vide-la et enlève-la, ou fais-la descendre : le filtre est juste derrière.",
-        svg: box(H, -14, 112, -14, 188, 62, 96) + poly([H(-4, 174, 72), H(164, 174, 72), H(164, 174, -4), H(-4, 174, -4)], "w") + poly([H(62, 174, 62), H(98, 174, 62), H(98, 174, 50), H(62, 174, 50)], "g"),
-        m: H(80, 174, 24), moves: [[3, ...out(260)]], fiche: ["entretien", "Filtre d'habitacle"] }
-      : { n: 4, name: "Boîte à gants", desc: "Au-dessus, dessinée en pointillé.",
+        m: H(80, 106, 34), moves: [[2, ...out(250)]], fiche: ["entretien", "Filtre d'habitacle"] },
+      { n: 4, name: "Boîte à gants", desc: "Au-dessus, dessinée en pointillé.",
         svg: `<g style="stroke-dasharray:5 4">${box(H, -10, 10, 92, 180, 90, 56, "n")}</g>`, m: H(80, 60, 148), moves: [] },
     ],
     steps: [
       { t: "Filtre neuf (2) glissé droit dans sa fente, flèche dans le même sens que l'ancien.", p: [2] },
       { t: "Couvercle (3) : les clips font « clac ». Mets la ventilation à fond pour vérifier.", p: [3] },
-    ].concat(devant ? [{ t: "Boîte à gants (4) remise en place.", p: [4] }] : []),
+    ],
   });
-  E.habitacle_107 = habitacle("107", "Derrière la boîte à gants", "Certaines 107 n'ont pas de filtre d'origine : la fente peut être vide derrière le couvercle.", "Appuie sur les clips et tire vers toi, sans outil.", true);
+// the 107, seen from below, as told by the owner of the car: a slot under the glove box, no cover
+  const U = (x, y, z) => [250 + (x - y) * .866, 230 - (x + y) * .5 - z];
+  const dessous = (x, y, z, w, d, h, c) => {
+    const a = U(x, y, z), b = U(x + w, y, z), e = U(x + w, y + d, z), g = U(x, y + d, z), b1 = U(x + w, y, z + h), e1 = U(x + w, y + d, z + h), g1 = U(x, y + d, z + h);
+    return poly([a, b, e, g], c) + poly([g, e, e1, g1], c) + poly([b, e, e1, b1], c);
+  };
+  E.habitacle_107 = {
+    car: "107", pour: ["entretien", "Filtre d'habitacle"], title: "Filtre d'habitacle", sub: "Vu d'en dessous, penché côté passager", vb: [480, 480],
+    parts: [
+      { n: 1, name: "Filtre d'habitacle", desc: "Tire-le par la fente, à la main. Flèche du neuf dans le même sens que sur l'ancien.",
+        svg: dessous(20, 34, 0, 120, 24, 84) + range(11).map(k => seg(U(30 + k * 10, 34, 0), U(30 + k * 10, 58, 0), 1) + seg(U(30 + k * 10, 58, 0), U(30 + k * 10, 58, 84), .7)).join(""),
+        m: U(140, 46, 50), moves: [[1, 0, 190]], fiche: ["entretien", "Filtre d'habitacle"] },
+      { n: 2, name: "Boîtier de ventilation et sa fente", desc: "La fente est dessous, accessible sans enlever de cache. Certaines 107 n'ont pas de filtre d'origine : elle est alors vide.",
+        svg: dessous(0, 0, 0, 160, 92, 110) + poly([U(16, 30, 0), U(144, 30, 0), U(144, 62, 0), U(16, 62, 0)], "k"), m: U(160, 46, 60), moves: [], fiche: ["entretien", "Filtre d'habitacle"] },
+      { n: 3, name: "Boîte à gants", desc: "Reste en place : on passe par en dessous.",
+        svg: dessous(-20, 98, 26, 200, 80, 90, "g"), m: U(80, 178, 74), moves: [] },
+    ],
+    steps: [{ t: "Filtre neuf (1) glissé dans la fente (2), bien droit et jusqu'au fond. Ventilation à fond pour vérifier.", p: [1] }],
+  };
   E.habitacle_p = habitacle("panda", "Côté passager, en bas, derrière le cache du repose-pied", "Certaines Panda de base n'ont pas de filtre : regarde avant d'acheter.", "Enlève d'abord le cache du repose-pied, puis ce couvercle.");
 })();

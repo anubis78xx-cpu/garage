@@ -145,6 +145,7 @@
   .schema svg { display: block; width: 100%; height: auto; }
   .schema .mk circle { fill: #111; stroke: #fff; stroke-width: 2; }
   .schema b { display: block; padding: 10px 12px; border-top: 1.5px solid var(--ink); }
+  .schema i:last-of-type { color: var(--mid); padding-bottom: 10px; }
   .schema i { display: block; padding: 6px 12px 0; font-style: normal; font-size: 14px; }
   .esvg .d { stroke-dasharray: 5 4; }
   .esvg .ln { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
@@ -1049,7 +1050,7 @@ function ouvrirFiche(sid, noPush) {
 function schemaDe(eid) {
   const E = ECLATES[eid], ps = E.parts.filter(p => !p.only || p.only === carId);
   return `<button class="schema" data-ecl="${eid}"><svg class="esvg" viewBox="0 0 ${E.vb[0]} ${E.vb[1]}">${ps.map(p => `<g transform="translate(${p.moves.reduce((s, m) => s + m[1], 0).toFixed(1)} ${p.moves.reduce((s, m) => s + m[2], 0).toFixed(1)})">${p.svg}<g class="mk"><circle cx="${p.m[0]}" cy="${p.m[1]}" r="9"/><text x="${p.m[0]}" y="${p.m[1]}">${p.n}</text></g></g>`).join("")}</svg>`
-    + [...ps].sort((a, b) => a.n - b.n).map(p => `<i><strong>${p.n}</strong> ${esc(p.name)}</i>`).join("") + `<b>Voir le montage étape par étape</b></button>`;
+    + [...ps].sort((a, b) => a.n - b.n).map(p => `<i><strong>${p.n}</strong> ${esc(p.name)}</i>`).join("") + `<i>Dessin de principe fait pour Garage, pas un schéma du constructeur.</i><b>Voir le montage étape par étape</b></button>`;
 }
 $("sheetBox").addEventListener("click", e => {
   const img = e.target.closest("img[data-zoom]");
