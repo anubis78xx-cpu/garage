@@ -1,0 +1,47 @@
+plugins {
+    id "com.android.application"
+}
+
+// Signing key: android/keystore.properties (storeFile, storePassword, keyAlias, keyPassword), never in git.
+// Without it, the release build is signed with the debug key.
+def keystoreFile = rootProject.file("keystore.properties")
+def keystore = new Properties()
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystore.load(it) }
+
+android {
+    namespace "fr.garage.app"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "fr.garage.app"
+        minSdk 24
+        targetSdk 36
+        versionCode 27
+        versionName "1.26"
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile.exists()) {
+                storeFile file(keystore["storeFile"])
+                storePassword keystore["storePassword"]
+                keyAlias keystore["keyAlias"]
+                keyPassword keystore["keyPassword"]
+            }
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

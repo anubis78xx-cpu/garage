@@ -1,0 +1,1285 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Garage</title>
+<style>
+  :root { --ink: #111; --mid: #666; --soft: #e8e8e8; --bg: #fff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; background: var(--bg); }
+  .screen.on { display: flex; }
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1.5px solid var(--ink);
+    min-height: 54px; background: var(--bg); z-index: 3; }
+  header h1 { font-size: 19px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header small { display: block; font-size: 12.5px; font-weight: 400; color: var(--mid); }
+  .ico { border: 1.5px solid var(--ink); background: var(--bg); border-radius: 10px; min-width: 40px; height: 40px;
+    padding: 0 10px; font-size: 15px; font-weight: 600; }
+  .ico:active, .card:active, .row:active { background: var(--soft); }
+
+  /* car choice */
+  /* both cars and the note share the height of the screen: nothing cut at the bottom, whatever the phone and its text size */
+  #choix .list { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .card { flex: 1 1 0; min-height: 150px; max-height: 340px; display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--bg); padding: 0; text-align: left; overflow: hidden; }
+  .card canvas { width: 100%; height: 100px; flex: 1 1 0; min-height: 0; display: block; }
+  .card div { flex: none; padding: 12px 16px 18px; line-height: 1.4; }
+  .card b { font-size: 19px; display: block; }
+  .card span { color: var(--mid); font-size: 14px; }
+  .note { flex: none; margin: 0; color: var(--mid); font-size: 13px; line-height: 1.35; padding: 2px 4px 12px; }
+
+  /* 3D view */
+  #vue .stage { position: relative; flex: 1; overflow: hidden; touch-action: none; }
+  #c3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #pts { position: absolute; inset: 0; pointer-events: none; }
+  .pt { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: auto; border: 0; background: none; padding: 0; }
+  .pt .dot { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink);
+    border: 3px solid var(--bg); box-shadow: 0 0 0 1.5px var(--ink); }
+  .pt .dot::after { content: ""; display: block; width: 6px; height: 6px; margin: 5px; border-radius: 50%; background: var(--bg); }
+  .pt .lab { position: absolute; left: 15px; top: -11px; font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.92);
+    border: 1px solid var(--ink); border-radius: 7px; padding: 1px 6px; white-space: nowrap; }
+  .pt.far { opacity: .45; }
+  .pt.nolab .lab { display: none; }
+  .pt.left .lab { left: auto; right: 15px; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; color: var(--mid); pointer-events: none; }
+  .tools { position: absolute; right: 10px; bottom: 36px; display: flex; flex-direction: column; gap: 8px; }
+  #capotBtn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 36px; display: none;
+    border: 1.5px solid var(--ink); background: var(--ink); color: var(--bg); border-radius: 22px; padding: 9px 18px; font-weight: 600; }
+  #planBtn { position: absolute; left: 10px; bottom: 36px; display: none; }
+  #dessousBtn { position: absolute; left: 10px; bottom: 36px; }
+  #vue.mode3d #dessousBtn { display: none; }
+  #nomsBtn { display: none; }
+  #bulle { position: absolute; left: 0; top: 0; display: none; transform-origin: 50% 100%; white-space: nowrap; z-index: 2;
+    border: 1.5px solid var(--ink); background: var(--bg); border-radius: 12px; padding: 6px 10px; font-size: 14px; font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+  #bulle small { display: block; font-size: 12px; font-weight: 600; color: var(--mid); }
+  #bulle::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent;
+    border-top-color: var(--ink); border-bottom: 0; }
+  #nomsBtn.on { background: var(--ink); color: var(--bg); }
+  #vue.mode3d #nomsBtn { display: block; }
+  #vue.mode3d .pt .dot { left: -7px; top: -7px; width: 14px; height: 14px; border-width: 2px; }
+  #vue.mode3d .pt .dot::after { width: 4px; height: 4px; margin: 3px; }
+  #vue.mode3d .pt .lab { left: 10px; top: -10px; font-size: 12px; }
+  #vue.mode3d .pt.left .lab { left: auto; right: 10px; }
+
+  /* bottom sheet */
+  #sheet { position: fixed; inset: 0; display: none; z-index: 10; }
+  #sheet.on { display: block; }
+  #sheet .veil { position: absolute; inset: 0; background: rgba(0,0,0,.25); }
+  #sheet .box { position: absolute; left: 0; right: 0; bottom: 0; max-height: 75%; overflow: auto; background: var(--bg);
+    border-top: 1.5px solid var(--ink); border-radius: 18px 18px 0 0; padding: 8px 12px 18px; }
+  #sheet .planches { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; }
+  #sheet .planches div { flex: 0 0 100%; max-height: 46vh; overflow-y: auto; scroll-snap-align: start; box-sizing: border-box;
+    border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; }
+  #sheet .planches img { width: 100%; display: block; }
+  #sheet .aide { display: block; margin: 6px 4px 12px; color: var(--mid); }
+  #sheet h2 { font-size: 18px; margin: 8px 4px 10px; }
+  .row { display: block; width: 100%; text-align: left; border: 1.5px solid var(--ink); background: var(--bg);
+    border-radius: 12px; padding: 11px 12px; margin: 0 0 8px; }
+  .row small { display: block; color: var(--mid); font-size: 12.5px; }
+
+  /* fiche */
+  .scroll { flex: 1; overflow: auto; padding: 12px 16px 40px; -webkit-overflow-scrolling: touch; }
+  .fiche h2 { font-size: 21px; margin: 4px 0 2px; line-height: 1.25; }
+  .fiche .from { color: var(--mid); font-size: 13.5px; margin-bottom: 12px; }
+  .fiche img { width: 100%; border: 1.5px solid var(--ink); border-radius: 10px; display: block; background: #fff; }
+  .fiche .cap { font-size: 13px; color: var(--mid); font-style: italic; margin: 4px 0 12px; }
+  .fiche ul { padding-left: 20px; margin: 6px 0 10px; }
+  .fiche li { margin: 3px 0; }
+  .fiche ol { list-style: none; padding: 0; margin: 8px 0 12px; counter-reset: st; }
+  .fiche ol li { counter-increment: st; position: relative; padding: 2px 0 6px 38px; margin: 0; }
+  .fiche ol li::before { content: counter(st); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+  .fiche p { margin: 6px 0 10px; }
+  .fiche a { color: var(--ink); }
+  .vids { margin: 14px 0; }
+  .vids h3, .more h3 { font-size: 16px; margin: 18px 0 8px; }
+  .vid { display: flex; gap: 10px; align-items: center; text-decoration: none; border: 1.5px solid var(--ink);
+    border-radius: 12px; padding: 9px 11px; margin: 0 0 8px; }
+  .vid .play { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--bg);
+    display: grid; place-items: center; font-size: 14px; }
+  .vid.fr { border-width: 2.5px; }
+  .vid small { display: block; color: var(--mid); font-size: 12px; }
+  .warn { border-left: 4px solid var(--ink); padding: 4px 10px; background: #f4f4f4; border-radius: 4px; }
+  .wl { text-decoration: underline; font-weight: 600; }
+
+  /* list */
+  .search { margin: 10px 12px 0; }
+  .search input { width: 100%; font: inherit; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 12px; }
+  .vsearch { margin: 8px 12px; }
+  .row .ext { display: block; color: var(--mid); font-size: 12.5px; font-weight: 400; margin-top: 3px; }
+  .row .ext b { color: var(--ink); }
+  .grp { font-weight: 700; margin: 16px 2px 8px; font-size: 15px; }
+
+  /* engine bay plan */
+  #plan .wrap { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
+  #planSvg { display: block; width: 100%; height: auto; }
+  #planSvg .el rect, #planSvg .el circle { fill: #fff; stroke: #111; stroke-width: 1.6; }
+  #planSvg .el.hot rect, #planSvg .el.hot circle { stroke-width: 2.2; }
+  #planSvg .el.hot:active rect, #planSvg .el.hot:active circle { fill: #e8e8e8; }
+  #planSvg .el.dead rect, #planSvg .el.dead circle { stroke-dasharray: 4 3; stroke: #888; }
+  #planSvg .el.puissance rect { fill: #111; }
+  #planSvg .el.moteur rect { fill: #f3f3f3; }
+  #planSvg text { font: 600 10.5px system-ui, sans-serif; fill: #111; }
+  #planSvg text.lab { paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  #planSvg .frame { fill: none; stroke: #111; stroke-width: 1.4; }
+  #planSvg text.info { font-weight: 400; fill: #666; font-size: 10px; }
+  .planbar { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--soft); align-items: center; }
+  .planbar span { flex: 1; font-size: 12.5px; color: var(--mid); }
+
+  /* exploded views */
+  #ecl .scroll { padding: 8px 12px 30px; }
+  #eclSchema img { width: 100%; display: block; border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; margin-bottom: 8px; }
+  #eclSchema small { display: block; margin: 0 0 12px; color: #555; }
+  #eclSvg { display: block; width: 100%; height: auto; border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; touch-action: pan-y; }
+  #eclSvg .w { fill: #fff; stroke: #111; stroke-width: 1.5; }
+  #eclSvg .g { fill: #d9d9d9; stroke: #111; stroke-width: 1.3; }
+  #eclSvg .k { fill: #111; stroke: #111; }
+  #eclSvg .n { fill: none; stroke: #111; stroke-width: 1.3; }
+  #eclSvg .h { fill: url(#hatch); stroke: #111; stroke-width: 1.3; }
+  #eclSvg .d { stroke-dasharray: 5 4; }
+  #eclSvg .ln { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
+  #eclSvg .tx { font: 600 11px system-ui, sans-serif; fill: #111; }
+  #eclSvg .part { transition: transform .7s cubic-bezier(.4,.1,.2,1); }
+  body.notr #eclSvg .part { transition: none; }
+  #eclSvg .part.cur .w, #eclSvg .part.cur .g { stroke-width: 2.6; }
+  #eclSvg .part.cur .ln { stroke-width: 3.2 !important; }
+  #eclSvg .mk circle { fill: #111; stroke: #fff; stroke-width: 2; }
+  #eclSvg .mk text { font: 700 11px system-ui, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; }
+  #eclSvg .part.sel .mk circle, #eclSvg .part.cur .mk circle { fill: #fff; stroke: #111; stroke-width: 2.5; }
+  #eclSvg .part.sel .mk text, #eclSvg .part.cur .mk text { fill: #111; }
+  .steps { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }
+  .steps b { flex: 1; text-align: center; font-size: 15px; }
+  .steptxt { border: 1.5px solid var(--ink); border-radius: 12px; padding: 10px 12px; min-height: 64px; font-size: 15px; }
+  .row2 { display: flex; gap: 8px; margin: 8px 0 4px; }
+  .row2 button { flex: 1; }
+  .legend { margin-top: 12px; }
+  .legend button { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; border: 1.5px solid var(--ink);
+    background: #fff; border-radius: 12px; padding: 9px 11px; margin: 0 0 7px; }
+  .legend button.sel { background: #eee; border-width: 2.5px; }
+  .legend .num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid;
+    place-items: center; font-weight: 700; font-size: 13px; }
+  .legend small { display: block; color: #333; font-size: 13.5px; margin-top: 2px; }
+  .legend .go { display: inline-block; margin-top: 6px; font-weight: 600; text-decoration: underline; }
+
+  /* my photos */
+  .photos { margin: 12px 0; border: 1.5px dashed var(--ink); border-radius: 12px; padding: 10px; }
+  .photos h3 { font-size: 15px; margin: 0 0 8px; }
+  .photos .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .photos .grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid #999; display: block; }
+  .photos .add { width: 100%; }
+  .photos small { display: block; color: var(--mid); font-size: 12px; margin-top: 6px; }
+  #zoomDel { position: fixed; left: 12px; top: 12px; z-index: 21; display: none; }
+  #zoom.photo #zoomDel { display: block; }
+
+  /* zoom */
+  #zoom { position: fixed; inset: 0; background: #fff; z-index: 20; display: none; overflow: auto; }
+  #zoom.on { display: block; }
+  #zoom img { width: 100%; display: block; }
+  #zoom.big img { width: 260%; }
+  #zoom .close { position: fixed; right: 12px; top: 12px; z-index: 21; }
+</style>
+</head>
+<body>
+
+<section id="choix" class="screen on">
+  <header><h1>Garage<small>Touche ta voiture</small></h1></header>
+  <div class="list" id="cars"></div>
+</section>
+
+<section id="vue" class="screen">
+  <header>
+    <button class="ico" onclick="retour()" aria-label="Retour">‹</button>
+    <h1 id="vueTitre">Voiture<small id="vueSous"></small></h1>
+    <button class="ico" onclick="ouvrirListe()">Fiches</button>
+  </header>
+  <div class="search vsearch"><input id="chercheVue" type="search" placeholder="Chercher : embrayage, ampoule, vidange…" readonly onclick="chercherDepuisVue()"></div>
+  <div class="stage" id="stage">
+    <canvas id="c3d"></canvas>
+    <div id="pts"></div>
+    <button id="bulle" onclick="ouvrirBulle()"></button>
+    <div class="tools">
+      <button class="ico" onclick="zoomPas(1.2)" aria-label="Zoom avant">+</button>
+      <button class="ico" onclick="zoomPas(1/1.2)" aria-label="Zoom arrière">−</button>
+      <button class="ico" onclick="vueFace()" aria-label="Recentrer">⟲</button>
+      <button class="ico" id="nomsBtn" onclick="basculerNoms()">Noms</button>
+    </div>
+    <button id="capotBtn" onclick="fermerMode()">Fermer le capot</button>
+    <button id="planBtn" class="ico" onclick="ouvrirPlan()">Plan à plat</button>
+    <button id="dessousBtn" class="ico" onclick="ouvrirDessous()">Dessous</button>
+    <div class="hint" id="hint">Touche la voiture : capot, porte, roue ou pare-chocs</div>
+  </div>
+</section>
+
+<section id="plan" class="screen">
+  <header>
+    <button class="ico" onclick="retour()" aria-label="Fermer le capot">‹</button>
+    <h1 id="planTitre">Sous le capot<small>Vu de devant, capot ouvert</small></h1>
+    <button class="ico" onclick="retour()">3D</button>
+  </header>
+  <div class="wrap" id="planWrap"><svg id="planSvg" viewBox="0 0 400 600"></svg></div>
+  <div class="planbar">
+    <span>Touche une pièce. En pointillés : rien à faire dessus. Positions de principe.</span>
+    <button class="ico" onclick="planZoom(1.4)" aria-label="Zoom avant">+</button>
+    <button class="ico" onclick="planZoom(1/1.4)" aria-label="Zoom arrière">−</button>
+  </div>
+</section>
+
+<section id="ecl" class="screen">
+  <header>
+    <button class="ico" onclick="retour()" aria-label="Retour">‹</button>
+    <h1 id="eclTitre">Schéma<small id="eclSous"></small></h1>
+  </header>
+  <div class="scroll">
+    <div id="eclSchema"></div>
+    <svg id="eclSvg"></svg>
+    <div class="steps">
+      <button class="ico" onclick="eclPas(-1)" aria-label="Étape précédente">◀</button>
+      <b id="eclNum">Démonté</b>
+      <button class="ico" onclick="eclPas(1)" aria-label="Étape suivante">▶</button>
+    </div>
+    <div class="steptxt" id="eclTxt"></div>
+    <div class="row2">
+      <button class="ico" onclick="eclAller(0)">Tout démonté</button>
+      <button class="ico" onclick="eclAller(999)">Tout monté</button>
+    </div>
+    <div class="legend" id="eclLeg"></div>
+    <div id="eclPhotos"></div>
+    <p class="note">Schéma de principe dessiné pour l'appli, pas le catalogue du constructeur. Couples de serrage : dans les fiches.</p>
+  </div>
+</section>
+
+<section id="fiche" class="screen">
+  <header>
+    <button class="ico" onclick="retour()" aria-label="Retour">‹</button>
+    <h1 id="ficheTitre">Fiche</h1>
+  </header>
+  <div class="scroll fiche" id="ficheCorps"></div>
+</section>
+
+<section id="liste" class="screen">
+  <header>
+    <button class="ico" onclick="retour()" aria-label="Retour">‹</button>
+    <h1 id="listeTitre">Toutes les fiches</h1>
+  </header>
+  <div class="search"><input id="cherche" type="search" placeholder="Chercher : embrayage, ampoule, vidange…" oninput="remplirListe()"></div>
+  <div class="scroll" id="listeCorps"></div>
+</section>
+
+<div id="sheet"><div class="veil" onclick="retour()"></div><div class="box" id="sheetBox"></div></div>
+<div id="zoom" onclick="this.classList.toggle('big')"><button class="ico close" onclick="event.stopPropagation(); retour()">Fermer</button><button class="ico" id="zoomDel" onclick="event.stopPropagation(); supprimerPhoto(this)">Supprimer</button><img id="zoomImg" alt=""></div>
+<input type="file" id="pick" accept="image/*" multiple style="display:none">
+
+<script src="data.js"></script>
+<script src="eclates.js"></script>
+<script src="eclates107.js"></script>
+<script src="eclatesPanda.js"></script>
+<script src="eclates2.js"></script>
+<script src="garage3d.js"></script>
+<script src="voitures3d.js"></script>
+<script src="moteur3d.js"></script>
+<script>
+"use strict";
+const G = window.GARAGE;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ======================================================================= the cars in 3D
+   Car frame: x forward (front bumper at +L/2), y to the left, z up, metres.
+   Each body is lofted from stations measured from the front bumper (s):
+   zb bottom, belt (waist line), top (hood until the cowl, then roof), hw / hwt half widths.  */
+const SPECS = {
+  "107": {
+    L: 3.43, cowl: 3, r: 0.28, axF: 0.645, axR: 2.985,
+    st: [ // s, zb, belt, top, hw, hwt
+      [0.00, .32, .42, .48, .45, .40], [0.10, .24, .58, .67, .64, .60], [0.55, .22, .86, .975, .80, .76],
+      [0.92, .22, .94, 1.10, .81, .78], [1.70, .22, .98, 1.45, .81, .62], [2.75, .22, 1.04, 1.47, .81, .62],
+      [3.20, .24, .93, 1.20, .76, .58], [3.43, .34, .86, .95, .70, .60]],
+    // engine bay: [zone, u0,u1 (front to cowl), v0,v1 (right -1 to left +1), w0,w1 (low to hood)]
+    bay: [
+      ["refroid", 0, .07, -.85, .85, .1, .85], ["cache", .25, .66, -.75, .12, .1, .78], ["boite", .3, .64, .14, .62, .03, .52],
+      ["batterie", .64, .9, .58, .95, .35, .75], ["fusibles", .44, .58, .7, .95, .55, .75], ["filtre_air", .2, .46, .18, .62, .62, .9],
+      ["distribution", .25, .66, -.84, -.77, .3, .86], ["courroie_acc", .3, .55, -.95, -.86, .12, .5], ["pompe_eau", .45, .55, -.9, -.84, .3, .45],
+      ["alternateur", .12, .26, -.66, -.4, .15, .4], ["demarreur", .64, .78, .05, .3, .03, .24], ["egr", .68, .8, -.42, -.18, .52, .7],
+      ["turbo", .1, .24, -.3, -.04, .3, .55], ["collecteur", .12, .2, -.62, -.32, .42, .62], ["filtre_gazole", .72, .92, -.95, -.7, .4, .7],
+      ["capteurs", .26, .34, .05, .18, .7, .8], ["injecteurs", .4, .48, -.55, -.1, .78, .86], ["prechauffage", .5, .58, -.6, -.15, .7, .8],
+      ["supports", .42, .52, -.98, -.9, .7, .85], ["huile", .36, .4, -.32, -.26, .78, .96], ["niveaux", .84, .94, .25, .45, .6, .82],
+      ["voyant", .9, .98, .72, .9, .55, .7]],
+  },
+  "panda": {
+    L: 3.54, cowl: 3, r: 0.28, axF: 0.68, axR: 2.98,
+    st: [
+      [0.00, .32, .60, .68, .66, .58], [0.10, .25, .70, .80, .76, .70], [0.50, .23, .84, .90, .79, .74],
+      [0.80, .23, .90, .95, .79, .76], [1.50, .23, .97, 1.52, .79, .66], [3.20, .23, .98, 1.52, .78, .66],
+      [3.46, .25, .96, 1.44, .76, .64], [3.54, .33, .88, .98, .72, .64]],
+    bay: [
+      ["refroid", 0, .07, -.85, .85, .1, .85], ["cache", .25, .62, -.75, .12, .1, .8], ["boite", .3, .62, .14, .62, .03, .52],
+      ["batterie", .62, .9, .58, .95, .35, .75], ["fusibles", .44, .58, .7, .95, .55, .75], ["filtre_air", .22, .5, -.6, .08, .78, .95],
+      ["papillon", .16, .26, -.12, .1, .55, .7], ["bougies", .4, .5, -.55, -.05, .82, .9], ["distribution", .25, .62, -.84, -.77, .3, .86],
+      ["courroie_acc", .3, .55, -.95, -.86, .12, .5], ["pompe_eau", .45, .55, -.9, -.84, .3, .45], ["alternateur", .12, .26, -.66, -.4, .15, .4],
+      ["demarreur", .62, .78, .05, .3, .03, .24], ["collecteur", .62, .72, -.62, -.1, .4, .6], ["capteurs", .64, .72, .02, .14, .5, .62],
+      ["supports", .42, .52, -.98, -.9, .7, .85], ["huile", .36, .4, -.32, -.26, .8, .97], ["niveaux", .84, .94, .25, .45, .6, .82],
+      ["voyant", .9, .98, .72, .9, .55, .7]],
+  },
+};
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function buildCar(id) {
+  const S = SPECS[id], L = S.L, st = S.st;
+  const X = s => L / 2 - s;
+  const body = [], hood = [], engine = [];
+  const seg = (arr, a, b) => arr.push([a, b]);
+  const poly = (arr, pts, close) => { for (let i = 0; i < pts.length - 1; i++) seg(arr, pts[i], pts[i + 1]); if (close) seg(arr, pts[pts.length - 1], pts[0]); };
+  // station values at any s
+  const at = s => {
+    let i = 0; while (i < st.length - 2 && st[i + 1][0] < s) i++;
+    const a = st[i], b = st[i + 1], t = Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0])));
+    return a.map((v, k) => lerp(v, b[k], t));
+  };
+  const side = (s, z, sg) => { const p = at(s); const k = Math.min(1, Math.max(0, (z - p[2]) / (p[3] - p[2]))); return [X(s), sg * lerp(p[4], p[5], z > p[2] ? k : 0), z]; };
+  const c = S.cowl, cowlS = st[c][0], hingeZ = st[c][3];
+
+  for (const sg of [1, -1]) {
+    poly(body, st.map(p => [X(p[0]), sg * p[4] * .96, p[1]]));                 // sill
+    poly(body, st.map(p => [X(p[0]), sg * p[4], p[2]]));                       // waist line
+    poly(body, st.slice(0, c + 1).map(p => [X(p[0]), sg * p[4] * .99, p[3] - .01])); // wing top
+    poly(body, st.slice(c).map(p => [X(p[0]), sg * p[5], p[3]]));              // pillars and roof edge
+    // side window, B pillar, doors
+    const w0 = cowlS + .12, w1 = st[c + 1][0] + .02, w2 = st[st.length - 3][0] - .05, w3 = st[st.length - 2][0] - .04;
+    const pb = at(w0)[2] + .03, roofZ = at(w1)[3] - .05;
+    poly(body, [side(w0, pb, sg), side(w1, roofZ, sg), side(w2, at(w2)[3] - .05, sg), side(w3, at(w3)[2] + .03, sg)], true);
+    const bp = lerp(w1, w2, .45);
+    seg(body, side(bp, at(bp)[2] + .03, sg), side(bp, at(bp)[3] - .05, sg));
+    for (const ds of [cowlS + .02, bp + .06]) seg(body, [X(ds), sg * at(ds)[4], at(ds)[1] + .06], [X(ds), sg * at(ds)[4], at(ds)[2]]);
+    seg(body, [X(lerp(cowlS, bp, .55)), sg * at(lerp(cowlS, bp, .55))[4] * 1.01, at(cowlS)[2] - .08], [X(lerp(cowlS, bp, .55) + .14), sg * at(lerp(cowlS, bp, .55))[4] * 1.01, at(cowlS)[2] - .08]); // handle
+    // wheels and arches
+    for (const ax of [S.axF, S.axR]) {
+      const yw = sg * (at(ax)[4] - .1), n = 20, R = S.r;
+      for (const [yy, rr] of [[yw, R], [yw - sg * .17, R], [yw, R * .55]]) {
+        const ring = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; ring.push([X(ax) + Math.cos(a) * rr, yy, R + Math.sin(a) * rr]); }
+        poly(body, ring);
+      }
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; seg(body, [X(ax) + Math.cos(a) * R * .15, yw, R + Math.sin(a) * R * .15], [X(ax) + Math.cos(a) * R * .55, yw, R + Math.sin(a) * R * .55]); }
+      const arch = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI; arch.push([X(ax) + Math.cos(a) * (R + .07), sg * at(ax)[4] * .99, R + Math.sin(a) * (R + .07)]); }
+      poly(body, arch);
+    }
+    // lights
+    const f = st[1], rr = st[st.length - 2];
+    poly(body, [[X(.04), sg * f[4] * .45, f[2] - .1], [X(.10), sg * f[4] * .92, f[2] - .08], [X(.16), sg * f[4] * .97, f[2] + .04], [X(.03), sg * f[4] * .5, f[2] + .02]], true);
+    const rs = st[st.length - 1][0] - .03;
+    poly(body, [[X(rs), sg * rr[4] * .97, rr[2] - .18], [X(rs), sg * rr[4] * .97, rr[2] + .12], [X(rs - .05), sg * rr[4] * .99, rr[2] + .12], [X(rs - .05), sg * rr[4] * .99, rr[2] - .18]], true);
+    // wiper
+    seg(body, [X(cowlS + .04), sg * .05, hingeZ + .02], [X(cowlS + .22), sg * .55, hingeZ + .12]);
+  }
+  // cross sections
+  st.forEach((p, i) => {
+    const x = X(p[0]), pts = [[x, -p[4] * .96, p[1]], [x, -p[4], p[2]]];
+    if (i >= c) pts.push([x, -p[5], p[3]], [x, p[5], p[3]]);
+    pts.push([x, p[4], p[2]], [x, p[4] * .96, p[1]]);
+    poly(body, pts, i === 0 || i === st.length - 1);
+    if (i < c) seg(body, [x, -p[4], p[2]], [x, -p[4] * .99, p[3] - .01]), seg(body, [x, p[4], p[2]], [x, p[4] * .99, p[3] - .01]);
+  });
+  // bumpers and plate
+  const fb = st[0], rb = st[st.length - 1];
+  for (const [p, dz] of [[fb, .1], [rb, .1]]) seg(body, [X(p[0]), -p[4] * .9, p[1] + dz], [X(p[0]), p[4] * .9, p[1] + dz]);
+  poly(body, [[X(rb[0]), -.25, rb[1] + .18], [X(rb[0]), .25, rb[1] + .18], [X(rb[0]), .25, rb[1] + .30], [X(rb[0]), -.25, rb[1] + .30]], true);
+  // hood: grid from the bumper to the cowl
+  for (const k of [-.92, -.5, 0, .5, .92]) poly(hood, st.slice(0, c + 1).map(p => [X(p[0]), k * p[4], p[3]]));
+  st.slice(0, c + 1).forEach(p => seg(hood, [X(p[0]), -p[4] * .92, p[3]], [X(p[0]), p[4] * .92, p[3]]));
+
+  // engine bay boxes
+  const bayZones = {};
+  const u2s = u => lerp(.15, cowlS - .06, u);
+  for (const [zone, u0, u1, v0, v1, w0, w1] of S.bay) {
+    const s0 = u2s(u0), s1 = u2s(u1), hwB = at((s0 + s1) / 2)[4] * .85;
+    const zlo = lerp(st[2][1] + .12, st[2][3] - .05, w0), zhi = lerp(st[2][1] + .12, at((s0 + s1) / 2)[3] - .05, w1);
+    const x0 = X(s0), x1 = X(s1), y0 = v0 * hwB, y1 = v1 * hwB;
+    const P = (a, b, cc) => [a ? x1 : x0, b ? y1 : y0, cc ? zhi : zlo];
+    for (const [a, b] of [[0, 1], [1, 3], [3, 2], [2, 0]]) for (const cc of [0, 1]) seg(engine, P(a & 1, a >> 1, cc), P(b & 1, b >> 1, cc));
+    for (let k = 0; k < 4; k++) seg(engine, P(k & 1, k >> 1, 0), P(k & 1, k >> 1, 1));
+    bayZones[zone] = [(x0 + x1) / 2, (y0 + y1) / 2, zhi];
+  }
+  // outside points: [zone, position, outward normal]
+  const pf = at(S.axF), pr = at(S.axR), mid = (cowlS + st[c + 1][0]) / 2;
+  const pts = [];
+  pts.push(["capot", [X(cowlS * .5), 0, at(cowlS * .5)[3]], [0.3, 0, 1]]);
+  for (const sg of [1, -1]) {
+    pts.push(["freins_av", [X(S.axF), sg * pf[4], S.r], [0, sg, 0]]);
+    pts.push(["susp_av", [X(S.axF), sg * pf[4], S.r * 2 + .12], [0, sg, .3]]);
+    pts.push(["direction", [X(S.axF - S.r - .12), sg * pf[4] * .9, S.r * .45], [.2, sg, -.3]]);
+    pts.push(["freins_ar", [X(S.axR), sg * pr[4], S.r], [0, sg, 0]]);
+    pts.push(["susp_ar", [X(S.axR), sg * pr[4], S.r * 2 + .12], [0, sg, .3]]);
+    pts.push(["phares", [X(.08), sg * st[1][4] * .75, st[1][2] - .02], [1, sg * .3, 0]]);
+    pts.push(["feux_ar", [X(st[st.length - 1][0] - .02), sg * st[st.length - 1][4] * .9, st[st.length - 2][2]], [-1, sg * .3, 0]]);
+    pts.push(["levage", [X(lerp(S.axF, S.axR, .2)), sg * at(1.5)[4] * .95, st[3][1]], [0, sg, -.6]]);
+  }
+  pts.push(["porte", [X(lerp(cowlS, mid + .5, .6)), at(cowlS + .5)[4], at(cowlS + .5)[2] - .18], [0, 1, 0]]);
+  pts.push(["porte", [X(lerp(cowlS, mid + .5, .6)), -at(cowlS + .5)[4], at(cowlS + .5)[2] - .18], [0, -1, 0]]);
+  pts.push(["poste", [X(mid + .2), .35, at(mid)[2] + .12], [0, .6, .8]]);
+  pts.push(["essuie", [X(cowlS + .12), 0, hingeZ + .06], [.6, 0, .8]]);
+  pts.push(["klaxon", [X(.02), 0, st[0][1] + .2], [1, 0, 0]]);
+  pts.push(["dessous", [X(st[st.length - 1][0] - .45), -.3, st[st.length - 1][1] - .02], [0, 0, -1]]);
+  return { body, hood, engine, pts, bayZones, hinge: [X(cowlS), hingeZ], bayCenter: [X(cowlS * .5), 0, at(cowlS * .5)[3]], L };
+}
+
+/* ---- renderer */
+function project(p, cam, W, H) {
+  const x = p[0] - cam.look[0], y = p[1] - cam.look[1], z = p[2] - cam.look[2];
+  const ct = Math.cos(cam.yaw), stt = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const x1 = x * ct - y * stt, y1 = x * stt + y * ct;
+  const depth = y1 * cp - z * sp, up = z * cp + y1 * sp;
+  const D = 7, f = D / (D + depth), sc = Math.min(W, H * 1.6) * .215 * cam.zoom;
+  return [W / 2 + x1 * f * sc, H * .42 - up * f * sc, depth];
+}
+function facing(n, cam) {
+  const ct = Math.cos(cam.yaw), stt = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const y1 = n[0] * stt + n[1] * ct, depth = y1 * cp - n[2] * sp;
+  return -depth / Math.hypot(...n);
+}
+/* the cars themselves: wireframe measured on photos (voitures3d.js) */
+const vueP = (cam, W, H) => { const e = oeil(cam), f = v3.uni(v3.sub(cam.look, e)); return p => { const q = project(p, cam, W, H); return [q[0], q[1], v3.dot(v3.sub(p, e), f)]; }; }; // with the distance to the eye
+const oeil = cam => { const cp = Math.cos(cam.pitch); return [cam.look[0] - 7 * Math.sin(cam.yaw) * cp, cam.look[1] - 7 * Math.cos(cam.yaw) * cp, cam.look[2] + 7 * Math.sin(cam.pitch)]; };
+function voitureFil(ctx, m, cam, W, H, k) {
+  const eye = oeil(cam);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(0,0,0,.06)"; ctx.beginPath();
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, q = project([Math.cos(a) * m.L * .55, Math.sin(a) * .95, 0], cam, W, H); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+  ctx.fill();
+  drawFil(ctx, m, p => project(p, cam, W, H), eye, { k });
+}
+
+/* ======================================================================= screens and navigation */
+const pile = [];
+let carId = null, CAR = null, MODEL = null, FIL = null;
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
+window.retour = function () {
+  if ($("zoom").classList.contains("on")) { $("zoom").classList.remove("on", "big", "photo"); return 1; }
+  if ($("sheet").classList.contains("on")) { $("sheet").classList.remove("on"); return 1; }
+  const back = pile.pop();
+  if (!back) return 0;
+  back();
+  return 1;
+};
+
+/* ---- car choice with small turning previews */
+const previews = [];
+function choix() {
+  const box = $("cars");
+  box.innerHTML = "";
+  for (const id of Object.keys(G.cars)) {
+    const c = G.cars[id];
+    const b = document.createElement("button");
+    b.className = "card";
+    b.innerHTML = `<div><b>${esc(c.name)}</b><span>${esc(c.sub)}</span></div><canvas></canvas>`;
+    b.onclick = () => ouvrirVoiture(id);
+    box.appendChild(b);
+    previews.push({ cv: b.querySelector("canvas"), model: filModel(id), yaw: id === "107" ? -.6 : -2.4 });
+  }
+  const n = document.createElement("p");
+  n.className = "note";
+  n.textContent = "Voitures dessinées d'après photos, à leurs vraies dimensions. Tout est dans le téléphone : marche sans réseau, sauf les vidéos.";
+  box.appendChild(n);
+}
+function animPreviews(t) {
+  if ($("choix").classList.contains("on")) {
+    for (const p of previews) {
+      const r = p.cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      if (p.cv.width !== Math.round(r.width * dpr) || p.cv.height !== Math.round(r.height * dpr)) { p.cv.width = Math.round(r.width * dpr); p.cv.height = Math.round(r.height * dpr); }
+      const ctx = p.cv.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      voitureFil(ctx, p.model, { yaw: p.yaw + t / 6000, pitch: .3, zoom: 1.08, look: [0, 0, .62] }, r.width, r.height, .75);
+    }
+  }
+  requestAnimationFrame(animPreviews);
+}
+
+/* ---- the 3D view */
+const cam = { yaw: -.6, pitch: .3, zoom: 1.0, look: [0, 0, .7] };
+let vel = 0, touched = false, hoodA = 0, engineMode = false, anim = null, needLayout = true;
+let sel = null, noms = false, insideMode = false, insA = 0, BAY = null, BAYPTS = {}, INSIDE = null, INSPTS = {}, cowlS = 0;
+let BAS = null; // the underside, made the first time the closed car is turned over
+let CABINE = null, part = null, camRetour = null; // part: what is open besides the engine { type: interieur | roue | choc, avant, s, noms }
+const ptEls = [];
+
+function ouvrirVoiture(id) {
+  carId = id; CAR = G.cars[id]; MODEL = buildCar(id); FIL = filModel(id); MODEL.pts = FIL.pts;
+  cowlS = SPECS[id].st[SPECS[id].cowl][0];
+  BAY = moteurFil(id, FIL.L); BAYPTS = G3D.pointsDesPieces(BAY.F);
+  BAS = null; part = null; INSIDE = CABINE = moteurFil(id, FIL.L, true); INSPTS = G3D.pointsDesPieces(INSIDE.F);
+  $("vueTitre").firstChild.textContent = CAR.name;
+  $("vueSous").textContent = CAR.sub;
+  Object.assign(cam, { yaw: -.6, pitch: .3, zoom: 1.0, look: [0, 0, .7] });
+  hoodA = 0; insA = 0; engineMode = false; insideMode = false; touched = false; vel = 0; sel = null;
+  $("capotBtn").style.display = "none"; $("planBtn").style.display = "none";
+  $("hint").textContent = "Touche la voiture : capot, porte, roue ou pare-chocs";
+  pile.push(() => show("choix"));
+  show("vue");
+  faireDesPoints();
+}
+function faireDesPoints() {
+  const box = $("pts");
+  box.innerHTML = ""; ptEls.length = 0;
+  const list = engineMode
+    ? Object.entries(BAYPTS).filter(([z]) => pieceActive(z)).map(([z, p]) => [z, p, [0, 0, 1], CAR.plan.find(e => e.id === z).label])
+    : insideMode
+    ? Object.entries(INSPTS).filter(([z]) => dedans()[z] || (ECL_DE[z] || []).some(eclDispo)).map(([z, p]) => [z, p, [0, 0, 1], (dedans()[z] || { label: z }).label])
+    : [];
+  for (const [zone, pos, n, label] of list) {
+    const b = document.createElement("button");
+    b.className = "pt";
+    b.innerHTML = `<span class="dot"></span><span class="lab">${esc(label)}</span>`;
+    b.onclick = e => { e.stopPropagation(); toucherPoint(zone); };
+    box.appendChild(b);
+    ptEls.push({ el: b, zone, pos, n, label });
+  }
+}
+// a part of the engine bay (3D or plan): the same fiches as on the plan
+function pieceActive(pid) {
+  const el = CAR.plan.find(p => p.id === pid);
+  return !!el && (el.sections.length > 0 || (ECL_DE[pid] || []).some(eclDispo));
+}
+function toucherPiece(pid) {
+  const el = CAR.plan.find(p => p.id === pid);
+  if (!el || !pieceActive(pid)) return;
+  if (el.sections.length === 1 && !(ECL_DE[el.id] || []).some(eclDispo)) return ouvrirFiche(el.sections[0]);
+  ouvrirZone(el.label, el.sections, el.id);
+}
+const NOMS_SEULS = { traverse: "Traverse de pare-chocs", traverse_ar: "Traverse de pare-chocs", absorbeur: "Mousse d'absorption", crochet: "Anneau de remorquage", ceintures: "Ceintures arrière", reservoir: "Réservoir", berceau: "Berceau avant" }; // parts without a fiche
+const nomsPlan = () => Object.fromEntries(CAR.plan.map(e => [e.id, { label: e.label, sections: e.sections }]));
+const nomsDe = (type, avant) => Object.assign(Object.fromEntries(Object.entries(NOMS_SEULS).map(([z, label]) => [z, { label, sections: [] }])),
+  type === "interieur" ? CAR.inside : type === "roue" ? CAR.roue : type === "dessous" ? { ...nomsPlan(), ...CAR.roue, ...CAR.choc, ...CAR.dessous } : avant ? nomsPlan() : CAR.roue, type === "choc" ? CAR.choc : {});
+const dedans = () => part ? part.noms : CAR.inside;
+function toucherInterieur(id) {
+  const z = dedans()[id], ecl = (ECL_DE[id] || []).some(eclDispo);
+  if (!ecl && !(z && z.sections.length)) return;
+  if (z && z.sections.length === 1 && !ecl) return ouvrirFiche(z.sections[0]);
+  ouvrirZone(z ? z.label : id, z ? z.sections : [], id);
+}
+function toucherPoint(zone) {
+  if (zone === "capot") return ouvrirCapot();
+  if (zone === "poste" && !engineMode && !insideMode) return ouvrirInterieur();
+  if (engineMode) return toucherPiece(zone);
+  if (insideMode) return toucherInterieur(zone);
+  const z = CAR.outside[zone];
+  if (!z) return;
+  if (z.sections.length === 1 && !(ECL_DE[zone] || []).some(eclDispo)) return ouvrirFiche(z.sections[0]);
+  ouvrirZone(z.label, z.sections, zone);
+}
+function tween(to, ms, done) {
+  const from = { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom, look: cam.look.slice(), hood: hoodA, ins: insA };
+  // shortest way round
+  if (to.yaw !== undefined) { while (to.yaw - from.yaw > Math.PI) from.yaw += 2 * Math.PI; while (from.yaw - to.yaw > Math.PI) from.yaw -= 2 * Math.PI; }
+  const t0 = performance.now();
+  anim = now => {
+    const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    if (to.yaw !== undefined) cam.yaw = lerp(from.yaw, to.yaw, e);
+    if (to.pitch !== undefined) cam.pitch = lerp(from.pitch, to.pitch, e);
+    if (to.zoom !== undefined) cam.zoom = lerp(from.zoom, to.zoom, e);
+    if (to.look) cam.look = from.look.map((v, i) => lerp(v, to.look[i], e));
+    if (to.hood !== undefined) hoodA = lerp(from.hood, to.hood, e);
+    if (to.ins !== undefined) insA = lerp(from.ins, to.ins, e);
+    if (t >= 1) { anim = null; done && done(); }
+  };
+}
+function ouvrirCapot() {
+  touched = true; vel = 0;
+  camRetour = { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom, look: cam.look.slice() };
+  engineMode = true;
+  faireDesPoints();
+  ptEls.forEach(p => p.el.style.visibility = "hidden");
+  tween(vueMoteur(), 1100, () => { $("hint").textContent = "Touche une pièce pour son nom, encore une fois pour ses fiches."; });
+  $("capotBtn").textContent = "Fermer le capot";
+  $("capotBtn").style.display = "block"; $("planBtn").style.display = "block";
+  $("hint").textContent = "Le capot s'ouvre…";
+  pile.push(fermerCapot);
+}
+// seen from the front, a little from the driver's side, looking down into the bay
+const vueMoteur = () => ({ yaw: -Math.PI / 2 + .45, pitch: .82, zoom: 2.5, look: [MODEL.L / 2 - cowlS * .62, 0, .5], hood: 1.25 });
+// seen from the back seat, over the shoulder of the driver
+const VUES = {
+  interieur: p => p.avant ? { yaw: Math.PI / 2 - .05, pitch: .72, zoom: 3.1, look: [MODEL.L / 2 - cowlS - .78, 0, .66] } // seen from the back seat, over the shoulder of the driver
+    : { yaw: -Math.PI / 2 + .12, pitch: .50, zoom: 3.2, look: [MODEL.L / 2 - 2.72, 0, .74] }, // the rear bench seen from the front seats
+  // facing the wheel arch, a little from the front and from above
+  roue: p => ({ yaw: p.s > 0 ? Math.PI + .5 : -.5, pitch: .3, zoom: 3.7, look: [(p.avant ? Math.max : Math.min)(...FIL.ax) + (p.avant ? -.03 : .12), p.s * .55, p.avant ? .46 : .40] }),
+  choc: p => p.avant ? { yaw: -Math.PI / 2 + .42, pitch: .26, zoom: 3.0, look: [MODEL.L / 2 - .2, 0, .54] } : { yaw: Math.PI / 2 - .42, pitch: .14, zoom: 3.0, look: [-MODEL.L / 2 + .3, 0, .56] },
+  // lying under the car, its front at the top of the screen
+  dessous: () => ({ yaw: -Math.PI / 2, pitch: -1.38, zoom: 1.75, look: [0, 0, .25] }),
+};
+const vueInterieur = () => ({ ...VUES[part ? part.type : "interieur"](part || { avant: true }), ins: 1 });
+window.ouvrirDessous = () => ouvrirPartie("dessous", true, 1);
+window.fermerMode = () => insideMode ? fermerInterieur() : fermerCapot();
+// opens what was touched on the car, like the engine under the hood: cabin (front or rear), behind a wheel, behind a bumper
+const PARTIES = { interieur: ["Sortir de la voiture", "On entre…"], roue: ["Remettre la roue", "On enlève la roue…"], choc: ["Refermer", "On enlève le pare-chocs…"], dessous: ["Reposer la voiture", "On lève la voiture…"] };
+function ouvrirPartie(type, avant, s) {
+  if (engineMode || insideMode) return;
+  part = { type, avant, s, noms: nomsDe(type, avant) };
+  INSIDE = type === "roue" ? roueFil(carId, FIL, avant, s) : type === "choc" ? chocFil(carId, FIL, avant) : type === "dessous" ? dessousFil(carId, FIL) : avant ? CABINE : moteurFil(carId, FIL.L, "ar");
+  INSPTS = G3D.pointsDesPieces(INSIDE.F);
+  camRetour = { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom, look: cam.look.slice() };
+  touched = true; vel = 0;
+  insideMode = true;
+  faireDesPoints();
+  ptEls.forEach(p => p.el.style.visibility = "hidden");
+  tween(vueInterieur(), 1100, () => { $("hint").textContent = "Touche une pièce pour son nom, encore une fois pour ses fiches."; });
+  $("capotBtn").textContent = PARTIES[type][0]; $("hint").textContent = PARTIES[type][1];
+  $("capotBtn").style.display = "block";
+  pile.push(fermerInterieur);
+}
+const ouvrirInterieur = () => ouvrirPartie("interieur", true);
+function toucherVoiture(x, y, W, H) {
+  const z = zoneFil(FIL, vueP(cam, W, H), oeil(cam), x, y); if (!z) return;
+  z[0] === "capot" ? ouvrirCapot() : ouvrirPartie(...z);
+}
+function fermerInterieur() {
+  if (!insideMode) return;
+  const i = pile.indexOf(fermerInterieur); if (i >= 0) pile.splice(i, 1);
+  insideMode = false; sel = null;
+  faireDesPoints();
+  $("capotBtn").style.display = "none";
+  $("hint").textContent = "Touche la voiture : capot, porte, roue ou pare-chocs";
+  tween({ ...(camRetour || { yaw: -.6, pitch: .3, zoom: 1.0, look: [0, 0, .7] }), ins: 0 }, 800);
+  INSIDE = CABINE; INSPTS = G3D.pointsDesPieces(CABINE.F); part = null;
+}
+function fermerCapot() {
+  if (!engineMode) return;
+  const i = pile.indexOf(fermerCapot); if (i >= 0) pile.splice(i, 1);
+  engineMode = false; sel = null;
+  faireDesPoints();
+  $("capotBtn").style.display = "none"; $("planBtn").style.display = "none";
+  $("hint").textContent = "Touche la voiture : capot, porte, roue ou pare-chocs";
+  tween({ ...(camRetour || { yaw: -.6, pitch: .3, zoom: 1.0, look: [0, 0, .7] }), hood: 0 }, 800);
+}
+/* ---- engine bay plan (2D, every part named) */
+let planK = 1;
+window.ouvrirPlan = function () {
+  const svg = $("planSvg"), car = CAR;
+  let h = "";
+  h += '<path class="frame" d="M14 8 H386 M14 8 V552 M386 8 V552 M10 556 Q200 570 390 556"/>';
+  h += '<text class="info" x="11" y="285" transform="rotate(-90 11 285)" text-anchor="middle">côté droit de la voiture</text>';
+  h += '<text class="info" x="397" y="285" transform="rotate(-90 397 285)" text-anchor="middle">côté conducteur</text>';
+  const order = car.plan.filter(e => e.id === "moteur").concat(car.plan.filter(e => e.id !== "moteur"));
+  for (const e of order) {
+    const hot = e.sections.length > 0, s = e.shape;
+    const shape = s[0] === "r" ? `<rect x="${s[1]}" y="${s[2]}" width="${s[3]}" height="${s[4]}" rx="5"/>` : `<circle cx="${s[1]}" cy="${s[2]}" r="${s[3]}"/>`;
+    const lab = `<text class="lab" x="${e.lab[0]}" y="${e.lab[1]}" text-anchor="${e.lab[2] === "v" ? "middle" : e.lab[2]}"${e.lab[2] === "v" ? ` transform="rotate(-90 ${e.lab[0]} ${e.lab[1]})"` : ""}>${esc(e.label)}</text>`;
+    h += `<g class="el ${hot ? "hot" : "dead"} ${esc(e.id)}" data-pid="${esc(e.id)}">${shape}${lab}</g>`;
+  }
+  const b = car.plan.find(e => e.id === "batterie");
+  if (b) { const [, x, y, w] = b.shape; h += `<text x="${x + 10}" y="${y + 18}">+</text><text x="${x + w - 16}" y="${y + 18}">−</text>`; }
+  svg.innerHTML = h;
+  planK = 1; svg.style.width = "100%";
+  pile.push(() => show("vue"));
+  show("plan");
+  $("planWrap").scrollTop = 0;
+};
+$("planSvg").addEventListener("click", e => {
+  const g = e.target.closest("[data-pid]");
+  if (!g) return;
+  toucherPiece(g.dataset.pid);
+});
+window.planZoom = k => {
+  const w = $("planWrap"), cx = (w.scrollLeft + w.clientWidth / 2) / w.scrollWidth, cy = (w.scrollTop + w.clientHeight / 2) / w.scrollHeight;
+  planK = Math.max(1, Math.min(3.5, planK * k));
+  $("planSvg").style.width = (planK * 100) + "%";
+  w.scrollLeft = cx * w.scrollWidth - w.clientWidth / 2; w.scrollTop = cy * w.scrollHeight - w.clientHeight / 2;
+};
+const ECL_DE = {
+  boite: ["embrayage", "boite", "cardan"], poste: ["pedalier", "embrayage"], batterie: ["electrique"], puissance: ["electrique"], fusibles: ["electrique"],
+  masse: ["electrique"], faisceau: ["electrique"], alternateur: ["alternateur", "electrique", "courroie"], demarreur: ["demarreur", "electrique"],
+  distribution: ["distribution"], pompe: ["distribution", "refroid"], courroie: ["courroie", "alternateur"], radiateur: ["refroid"], vase: ["refroid"],
+  refroid: ["refroid"], collecteur: ["echappement", "turbo"], turbo: ["turbo", "echappement"], lambda: ["echappement"], dessous: ["echappement"],
+  freins_av: ["frein_av"], frein: ["frein_av", "frein_ar"], freins_ar: ["frein_ar", "moyeu_ar"], susp_av: ["susp_av", "triangle", "biellette"],
+  direction: ["direction", "cardan", "susp_av"], susp_ar: ["susp_ar", "moyeu_ar"],
+  huile: ["vidange"], gazole: ["filtre_gazole"], prechauffage: ["prechauffage"], injecteurs: ["injecteur"], egr: ["egr"],
+  cache: ["cache_culbuteurs"], phares: ["phare"], phare_d: ["phare"], phare_g: ["phare"], feux_ar: ["feux_ar"], essuie: ["essuie_glace"],
+  capteurs: ["turbo"],
+};
+// Panda views: same points, ids ending in "_p" (each car only sees its own views)
+// third set (eclates2.js): both cars unless the view says otherwise
+for (const [z, ids] of Object.entries({
+  freins_ar: ["frein_main"], poste: ["frein_main", "embrayage_hydro_p"], freins_av: ["flexible", "purge"], frein: ["purge", "flexible"],
+  susp_av: ["silentbloc_barre", "roulement_av"], direction: ["soufflet_cardan", "roulement_av"], boite: ["soufflet_cardan", "embrayage_hydro_p"],
+  porte: ["leve_vitre"], batterie: ["batterie"], klaxon: ["klaxon"], phares: ["clignotant_av"], phare_d: ["clignotant_av"],
+  phare_g: ["clignotant_av"], feux_ar: ["immat"], filtre_air: ["filtre_air_107"], essuie: ["habitacle_107"], support: ["support_107"],
+  capteurs: ["debitmetre_107", "pmh_p"],
+})) ECL_DE[z] = (ECL_DE[z] || []).concat(ids);
+for (const [z, ids] of Object.entries({
+  boite: ["cardan_p"], poste: ["pedalier_p", "dualdrive_p"], alternateur: ["alternateur_p"], demarreur: ["demarreur_p"],
+  courroie: ["alternateur_p"], freins_ar: ["moyeu_ar_p"], susp_ar: ["moyeu_ar_p"], susp_av: ["triangle_p", "biellette_p"],
+  direction: ["cardan_p", "dualdrive_p"], huile: ["vidange_p"], cache: ["cache_culbuteurs_p"], phares: ["phare_p"], phare_d: ["phare_p"],
+  phare_g: ["phare_p"], feux_ar: ["feux_ar_p"], essuie: ["essuie_glace_p", "habitacle_p"], bougies: ["bougies_p"], papillon: ["papillon_p"],
+  lambda: ["lambda_p"], collecteur: ["lambda_p"], capteurs: ["lambda_p"], filtre_air: ["filtre_air_p"], support: ["support_p"],
+})) ECL_DE[z] = (ECL_DE[z] || []).concat(ids);
+for (const [z, ids] of Object.entries({ // behind the wheels
+  disque: ["frein_av"], plaquettes: ["frein_av"], etrier: ["frein_av", "purge"], flexible: ["flexible", "purge"], amort_av: ["susp_av"], ressort_av: ["susp_av"],
+  triangle: ["triangle", "triangle_p"], rotule: ["triangle", "triangle_p"], biellette: ["biellette", "biellette_p"], barre: ["silentbloc_barre"], rotule_dir: ["direction"], soufflet_dir: ["direction"],
+  cardan: ["cardan", "cardan_p"], soufflet: ["soufflet_cardan"], roulement: ["roulement_av"], tambour: ["frein_ar"], machoires: ["frein_ar"], frein_main_ar: ["frein_main"],
+  leve_vitre: ["leve_vitre"], pedale_emb: ["pedalier", "pedalier_p", "embrayage"], pedale_frein: ["pedalier", "pedalier_p"], pedale_acc: ["pedalier", "pedalier_p"], volant: ["dualdrive_p"],
+  carter: ["vidange", "vidange_p"], catalyseur: ["echappement", "lambda_p"], silencieux: ["echappement"], ligne: ["echappement"], tuyaux: ["flexible", "purge"],
+  amort_ar: ["susp_ar"], ressort_ar: ["susp_ar"], roulement_ar: ["moyeu_ar", "moyeu_ar_p"],
+})) ECL_DE[z] = (ECL_DE[z] || []).concat(ids);
+const eclDispo = e => window.ECLATES && ECLATES[e] && (!ECLATES[e].car || ECLATES[e].car === carId);
+function ouvrirZone(label, sections, zid) {
+  const box = $("sheetBox");
+  // the makers' plates of these fiches first: the real drawing of the part, before anything else
+  const imgs = [];
+  for (const sid of sections) for (const m of trouver(sid).sec.md.matchAll(/!\[([^\]]*)\]\((img\/[^)]+\.webp)\)/g)) if (!imgs.some(i => i[1] === m[2])) imgs.push([m[1], m[2]]);
+  box.innerHTML = `<h2>${esc(label)}</h2>` + (imgs.length ? `<div class="planches">${imgs.map(([a, src]) => `<div><img src="${esc(src)}" alt="${esc(a)}" data-zoom="1"></div>`).join("")}</div><small class="aide">${imgs.length > 1 ? `${imgs.length} schémas : glisse sur le côté. ` : ""}Touche le schéma pour l'agrandir.</small>` : "");
+  const eclates = [];
+  for (const eid of (ECL_DE[zid] || []).filter(eclDispo)) {
+    const b = document.createElement("button");
+    b.className = "row";
+    b.innerHTML = `Vue éclatée : ${esc(ECLATES[eid].title)}<small>Les pièces avec leur nom, et le montage étape par étape</small>`;
+    b.onclick = () => { $("sheet").classList.remove("on"); ouvrirEclate(eid); };
+    eclates.push(b);
+  }
+  for (const sid of sections) {
+    const s = trouver(sid);
+    const b = document.createElement("button");
+    b.className = "row";
+    b.innerHTML = `${esc(s.sec.title)}<small>${esc(s.page.title)}</small>`;
+    b.onclick = () => { $("sheet").classList.remove("on"); ouvrirFiche(sid); };
+    box.appendChild(b);
+  }
+  eclates.forEach(b => box.appendChild(b));
+  $("sheet").classList.add("on");
+  box.scrollTop = 0;
+}
+
+/* ---- exploded view with step by step reassembly */
+let ECL = null, eclEtat = 0, eclSel = 0;
+function ficheDe(ref) {
+  if (!ref) return null;
+  if (Array.isArray(ref[0])) { for (const r of ref) { const f = ficheDe(r); if (f) return f; } return null; }
+  const [suf, pre] = ref, pages = suf in CAR.pages ? [CAR.pages[suf]] : Object.values(CAR.pages);
+  for (const pg of pages) { const s = pg.sections.find(x => x.title.startsWith(pre)); if (s) return s.id; }
+  for (const pg of Object.values(CAR.pages)) { const s = pg.sections.find(x => x.title.startsWith(pre)); if (s) return s.id; }
+  return null;
+}
+function ouvrirEclate(eid, noPush) {
+  ECL = ECLATES[eid];
+  const parts = ECL.parts.filter(p => !p.only || p.only === carId);
+  ECL._parts = parts;
+  const [W, H] = ECL.vb;
+  let h = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#111" stroke-width="1"/></pattern></defs>`;
+  for (const p of parts) {
+    h += `<g class="part" data-n="${p.n}">${p.svg}<g class="mk"><circle cx="${p.m[0]}" cy="${p.m[1]}" r="9"/><text x="${p.m[0]}" y="${p.m[1]}">${p.n}</text></g></g>`;
+  }
+  const svg = $("eclSvg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = h;
+  // the screen must be shown before measuring the parts (hidden SVG has no size)
+  if (!noPush) { const prev = document.querySelector(".screen.on").id; pile.push(() => show(prev)); }
+  show("ecl");
+  // frame every part both at its place and at every position it takes while exploded
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of parts) {
+    const g = svg.querySelector(`.part[data-n="${p.n}"]`);
+    let b; try { b = g.getBBox(); } catch (e) { continue; }
+    if (!b.width && !b.height) continue;
+    const offs = [[0, 0]];
+    for (let s = 0; s <= ECL.steps.length; s++) { let dx = 0, dy = 0; for (const [k, mx, my] of p.moves) if (k > s) { dx += mx; dy += my; } offs.push([dx, dy]); }
+    for (const [dx, dy] of offs) { x0 = Math.min(x0, b.x + dx); y0 = Math.min(y0, b.y + dy); x1 = Math.max(x1, b.x + b.width + dx); y1 = Math.max(y1, b.y + b.height + dy); }
+  }
+  if (x1 > x0) svg.setAttribute("viewBox", `${(x0 - 14).toFixed(0)} ${(y0 - 14).toFixed(0)} ${(x1 - x0 + 28).toFixed(0)} ${(y1 - y0 + 28).toFixed(0)}`);
+  $("eclTitre").firstChild.textContent = ECL.title;
+  $("eclSous").textContent = ECL["sub" + carId] || ECL.sub;
+  // the drawn schema of the fiche (the clearer picture), above the moving view
+  const imgs = [];
+  for (const p of parts) { const f = ficheDe(p.fiche), t = f && trouver(f);
+    if (t) for (const m of t.sec.md.matchAll(/!\[([^\]]*)\]\((img\/[^)]+\.webp)\)/g))
+      if ((!ECL.img || new RegExp(ECL.img).test(m[2])) && !imgs.some(i => i[1] === m[2])) imgs.push([m[1], m[2]]); }
+  $("eclSchema").innerHTML = imgs.map(([a, src]) => `<img src="${esc(src)}" alt="${esc(a)}" data-zoom="1">`).join("") + (imgs.length ? "<small>Touche le schéma pour l'agrandir. Dessous : les pièces une par une.</small>" : "");
+  $("eclLeg").innerHTML = parts.map(p => {
+    const f = ficheDe(p.fiche);
+    return `<button data-n="${p.n}"><span class="num">${p.n}</span><span>${esc(p.name)}<small>${esc(p["desc" + carId] || p.desc)}</small>${f ? `<span class="go" data-sid="${esc(f)}">Ouvrir la fiche</span>` : ""}</span></button>`;
+  }).join("");
+  eclSel = 0;
+  $("eclPhotos").innerHTML = blocPhotos(`${carId}|vue|${eid}`);
+  remplirPhotos($("eclPhotos").querySelector(".photos"));
+  $("ecl").querySelector(".scroll").scrollTop = 0;
+  eclAller(0);
+}
+function eclPlacer() {
+  const steps = ECL.steps, s = eclEtat;
+  for (const p of ECL._parts) {
+    let dx = 0, dy = 0;
+    for (const [k, mx, my] of p.moves) if (k > s) { dx += mx; dy += my; }
+    const g = $("eclSvg").querySelector(`.part[data-n="${p.n}"]`);
+    g.style.transform = `translate(${dx}px, ${dy}px)`;
+    g.classList.toggle("cur", s > 0 && steps[s - 1].p.includes(p.n));
+    g.classList.toggle("sel", p.n === eclSel);
+  }
+  $("eclNum").textContent = s === 0 ? "Démonté" : `Étape ${s} sur ${steps.length}`;
+  $("eclTxt").textContent = s === 0 ? "Les pièces sont écartées dans l'ordre du montage. Touche ▶ pour les remonter une à une." : (steps[s - 1]["t" + carId] || steps[s - 1].t);
+  $("eclLeg").querySelectorAll("button").forEach(b => b.classList.toggle("sel", +b.dataset.n === eclSel));
+}
+window.eclPas = d => eclAller(eclEtat + d);
+window.eclAller = s => { eclEtat = Math.max(0, Math.min(ECL.steps.length, s)); eclPlacer(); };
+$("eclSvg").addEventListener("click", e => {
+  const g = e.target.closest(".part");
+  if (!g) return;
+  eclSel = +g.dataset.n; eclPlacer();
+  const b = $("eclLeg").querySelector(`button[data-n="${eclSel}"]`);
+  if (b) b.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+$("eclLeg").addEventListener("click", e => {
+  const go = e.target.closest("[data-sid]");
+  if (go) return ouvrirFiche(go.dataset.sid);
+  const b = e.target.closest("button[data-n]");
+  if (b) { eclSel = +b.dataset.n; eclPlacer(); }
+});
+
+window.vueFace = () => engineMode ? tween(vueMoteur(), 600) : insideMode ? tween(vueInterieur(), 600)
+  : tween({ yaw: -.6, pitch: .3, zoom: 1.0, look: [0, 0, .7] }, 600);
+window.zoomPas = k => { cam.zoom = Math.max(.6, Math.min(5, cam.zoom * k)); };
+
+/* touch: one finger turns, two fingers zoom */
+const fingers = new Map();
+let pinch0 = 0, zoom0 = 1, lastX = 0, lastT = 0;
+const stage = $("stage");
+stage.addEventListener("pointerdown", e => {
+  fingers.set(e.pointerId, [e.clientX, e.clientY]); stage.setPointerCapture(e.pointerId);
+  touched = true; vel = 0; anim = null; lastX = e.clientX; lastT = performance.now();
+  tap0 = fingers.size === 1 && !e.target.closest(".pt") ? [e.clientX, e.clientY, lastT] : null;
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = cam.zoom; }
+});
+stage.addEventListener("pointermove", e => {
+  if (!fingers.has(e.pointerId)) return;
+  const prev = fingers.get(e.pointerId);
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()];
+    cam.zoom = Math.max(.6, Math.min(5, zoom0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pinch0 || 1)));
+    return;
+  }
+  const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+  cam.yaw += dx * .011;
+  cam.pitch = Math.max(engineMode || (insideMode && part.type !== "dessous") ? -.7 : -1.45, Math.min(1.45, cam.pitch + dy * .007));
+  const now = performance.now();
+  vel = (e.clientX - lastX) * .011 / Math.max(8, now - lastT) * 16;
+  lastX = e.clientX; lastT = now;
+});
+let tap0 = null;
+const lever = e => {
+  fingers.delete(e.pointerId); if (fingers.size < 2) pinch0 = 0;
+  if (e.type !== "pointerup" || !tap0) return;
+  const [x0, y0, t0] = tap0; tap0 = null;
+  if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10 || performance.now() - t0 > 600) return;
+  const r = $("c3d").getBoundingClientRect();
+  if (!(engineMode || insideMode)) { return toucherVoiture(e.clientX - r.left, e.clientY - r.top, r.width, r.height); }
+  const id = pieceMoteur(engineMode ? BAY : INSIDE, vueP(cam, r.width, r.height), oeil(cam), e.clientX - r.left, e.clientY - r.top);
+  if (id && id === sel) return ouvrirBulle();
+  sel = id || null;
+};
+// the name of the touched part, and whether it has fiches
+function infoPiece(id) {
+  if (engineMode) { const el = CAR.plan.find(p => p.id === id); return el ? [el.label, pieceActive(id)] : null; }
+  const z = dedans()[id], ecl = (ECL_DE[id] || []).some(eclDispo);
+  return z || ecl ? [z ? z.label : id, ecl || z.sections.length > 0] : null;
+}
+window.ouvrirBulle = () => { const id = sel; sel = null; if (id) toucherPoint(id); };
+function placerBulle(W, H) {
+  const b = $("bulle"), pts = engineMode ? BAYPTS : INSPTS, info = sel && (engineMode || insideMode) && infoPiece(sel);
+  if (!info || !pts[sel]) { b.style.display = "none"; return; }
+  const q = project(pts[sel], cam, W, H);
+  b.innerHTML = `${esc(info[0])}<small>${info[1] ? "Touche pour ouvrir ›" : "Pas de fiche dessus"}</small>`;
+  b.style.display = "block";
+  const w = b.offsetWidth, h = b.offsetHeight, x = Math.max(4, Math.min(W - w - 4, q[0] - w / 2));
+  b.style.transform = `translate(${x.toFixed(1)}px,${Math.max(4, q[1] - h - 14).toFixed(1)}px)`;
+}
+stage.addEventListener("pointerup", lever);
+stage.addEventListener("pointercancel", lever);
+
+let dernierEtat = "";
+function frame(now) {
+  if ($("vue").classList.contains("on") && MODEL) {
+    const cv = $("c3d"), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    if (anim) anim(now);
+    else if (!touched) cam.yaw += .004;
+    else if (Math.abs(vel) > .0005 && !fingers.size) { cam.yaw += vel; vel *= .93; }
+    // nothing moved since the last picture: keep it, no work for the phone
+    const etat = [carId, cv.width, cv.height, cam.yaw, cam.pitch, cam.zoom, ...cam.look, hoodA, insA, sel, noms, engineMode, insideMode, part && part.type + part.avant + part.s, ptEls.length].join();
+    if (etat === dernierEtat) return requestAnimationFrame(frame);
+    dernierEtat = etat;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // wireframe with hidden lines removed while closed, see-through lines fading in as the hood opens or as we get in;
+    // then the parts in volume: engine bay or cabin
+    const k = Math.max(Math.min(1, hoodA / .5), insA);
+    if (k < 1) {
+      voitureFil(ctx, FIL, cam, r.width, r.height, Math.min(1.3, Math.max(.8, cam.zoom)));
+      if (cam.pitch < -.12) drawMoteur(ctx, BAS = BAS || dessousFil(carId, FIL, true), vueP(cam, r.width, r.height), oeil(cam), r.width, r.height, { k: Math.min(1.1, Math.max(.6, cam.zoom / 2)), dpr });
+      if (k > 0) { ctx.fillStyle = `rgba(255,255,255,${(.82 * k).toFixed(3)})`; ctx.fillRect(0, 0, r.width, r.height); }
+    }
+    else ctx.clearRect(0, 0, r.width, r.height);
+    if (k > 0) drawFilOuvert(ctx, FIL, p => project(p, cam, r.width, r.height), k * (1 - .6 * insA), hoodA, part && part.type === "roue" ? part : part && part.type === "dessous" ? { bas: 1 } : null);
+    const scene = engineMode && hoodA > .3 ? BAY : insideMode && insA > .2 ? INSIDE : null;
+    if (scene) { const alpha = Math.min(1, ((scene === BAY ? hoodA : insA) - .25) / .6);
+      if (!drawMoteur(ctx, scene, vueP(cam, r.width, r.height), oeil(cam), r.width, r.height, { alpha, sel, k: Math.min(1.3, Math.max(.7, cam.zoom / 2.5)), dpr })) G3D.drawFaces(ctx, scene.F, cam, r.width, r.height, alpha, sel); }
+    placerPoints(r.width, r.height);
+    placerBulle(r.width, r.height);
+  }
+  requestAnimationFrame(frame);
+}
+// engine bay and cabin: the parts are touched directly; their names only when asked for
+window.basculerNoms = () => { noms = !noms; $("nomsBtn").classList.toggle("on", noms); };
+function placerPoints(W, H) {
+  const m3d = engineMode || insideMode;
+  $("vue").classList.toggle("mode3d", m3d);
+  const ready = engineMode ? hoodA > 1.1 && noms : insideMode ? insA > .9 && noms : true;
+  const placed = [];
+  const items = ptEls.map(p => {
+    const q = project(p.pos, cam, W, H), f = engineMode || insideMode ? 1 : facing(p.n, cam);
+    return { p, q, f };
+  }).sort((a, b) => (b.p.zone === "capot") - (a.p.zone === "capot") || a.q[2] - b.q[2]);
+  // every dot first, then each label where it hides neither a dot nor another label
+  const shown = [], rd = m3d ? 8 : 12, gap = m3d ? 10 : 14;
+  for (const it of items) {
+    const { p, q, f } = it;
+    const vis = ready && f > -.12 && q[0] > -20 && q[0] < W + 20 && q[1] > -20 && q[1] < H + 20;
+    p.el.style.visibility = vis ? "visible" : "hidden";
+    if (!vis) continue;
+    p.el.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;
+    p.el.classList.toggle("far", f < .25);
+    placed.push([q[0] - rd, q[1] - rd, q[0] + rd, q[1] + rd]);
+    shown.push(it);
+  }
+  for (const { p, q } of shown) {
+    // label on the right, else on the left, else hidden (the dot stays)
+    const w = p.label.length * (m3d ? 6.9 : 7.2) + 16;
+    const free = b => b[0] > 2 && b[2] < W - 2 && !placed.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    const right = [q[0] + gap, q[1] - 11, q[0] + gap + w, q[1] + 11], left = [q[0] - gap - w, q[1] - 11, q[0] - gap, q[1] + 11];
+    const side = free(right) ? right : free(left) ? left : null;
+    p.el.classList.toggle("nolab", !side);
+    p.el.classList.toggle("left", side === left);
+    if (side) placed.push(side);
+  }
+}
+
+/* ======================================================================= fiches */
+function trouver(sid) {
+  for (const [suf, page] of Object.entries(CAR.pages)) {
+    const sec = page.sections.find(s => s.id === sid);
+    if (sec) return { suf, page, sec };
+  }
+  return null;
+}
+function inline(t) {
+  t = esc(t);
+  t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  t = t.replace(/\[\[([^\]]+)\]\]/g, (m, name) => {
+    const suf = name.replace(/^voiture-(107|panda)-?/, "");
+    return CAR.pages[suf] && name.startsWith("voiture-" + carId) ? `<a class="wl" href="#" data-page="${esc(suf)}">${esc(CAR.pages[suf].title)}</a>` : esc(name);
+  });
+  t = t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
+  return t;
+}
+function rendre(md) {
+  const out = [], vids = [];
+  let list = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const raw of md.split("\n")) {
+    const l = raw.trim();
+    if (!l) { close(); continue; }
+    let m;
+    if ((m = l.match(/^!\[([^\]]*)\]\((img\/[^)]+)\)$/))) { close(); out.push(`<img src="${esc(m[2])}" alt="${esc(m[1])}" data-zoom="1">`); continue; }
+    if ((m = l.match(/^\*([^*].*)\*$/))) { close(); out.push(`<div class="cap">${inline(m[1])}</div>`); continue; }
+    if ((m = l.match(/^- Vidéo\s*:\s*\[([^\]]+)\]\((https?:[^)\s]+)\)(.*)$/))) {
+      vids.push({ t: m[1], u: m[2], fr: /\(français\)/.test(m[1]) }); continue;
+    }
+    if ((m = l.match(/^(\d+)\.\s+(.*)$/))) { if (list !== "ol") { close(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(m[2])}</li>`); continue; }
+    if ((m = l.match(/^[-*]\s+(.*)$/))) {
+      if (list !== "ul") { close(); out.push("<ul>"); list = "ul"; }
+      out.push(`<li${/^(Attention|⚠)/.test(m[1]) ? ' class="warn"' : ""}>${inline(m[1])}</li>`); continue;
+    }
+    if (/^\|/.test(l)) { close(); out.push(`<p>${inline(l.replace(/\|/g, " · ").replace(/^ · | · $/g, ""))}</p>`); continue; }
+    close(); out.push(`<p>${inline(l)}</p>`);
+  }
+  close();
+  // French videos first, the others after
+  vids.sort((a, b) => b.fr - a.fr);
+  if (vids.length) {
+    out.push('<div class="vids"><h3>Vidéos</h3>');
+    for (const v of vids) {
+      const lang = (v.t.match(/\(([^()]*)\)\s*$/) || [])[1] || "";
+      out.push(`<a class="vid${v.fr ? " fr" : ""}" href="${esc(v.u)}"><span class="play">▶</span><span>${esc(v.t.replace(/\s*\([^()]*\)\s*$/, ""))}<small>${esc(lang)}</small></span></a>`);
+    }
+    out.push("</div>");
+  }
+  return out.join("");
+}
+function ouvrirFiche(sid, noPush) {
+  const f = trouver(sid);
+  if (!f) return;
+  const prev = document.querySelector(".screen.on").id, prevScroll = $("ficheCorps").scrollTop, prevSid = $("ficheCorps").dataset.cur;
+  if (!noPush) pile.push(() => { if (prev === "fiche" && prevSid) { ouvrirFiche(prevSid, true); $("ficheCorps").scrollTop = prevScroll; } else show(prev); });
+  $("ficheTitre").textContent = f.sec.title;
+  const autres = f.page.sections.filter(s => s.id !== sid)
+    .map(s => `<button class="row" data-sid="${esc(s.id)}">${esc(s.title)}</button>`).join("");
+  $("ficheCorps").dataset.cur = sid;
+  $("ficheCorps").innerHTML = `<h2>${esc(f.sec.title)}</h2><div class="from">${esc(f.page.title)}</div>${rendre(f.sec.md)}`
+    + blocPhotos(`${carId}|fiche|${f.suf}|${f.sec.title}`)
+    + (autres ? `<div class="more"><h3>Dans la même fiche</h3>${autres}</div>` : "");
+  remplirPhotos($("ficheCorps").querySelector(".photos"));
+  $("ficheCorps").scrollTop = 0;
+  show("fiche");
+}
+$("sheetBox").addEventListener("click", e => {
+  const img = e.target.closest("img[data-zoom]");
+  if (img) { $("zoomImg").src = img.src; $("zoom").classList.add("on"); }
+});
+$("eclSchema").addEventListener("click", e => {
+  const img = e.target.closest("img[data-zoom]");
+  if (img) { $("zoomImg").src = img.src; $("zoom").classList.add("on"); }
+});
+$("ficheCorps").addEventListener("click", e => {
+  const img = e.target.closest("img[data-zoom]");
+  if (img) { $("zoomImg").src = img.src; $("zoom").classList.add("on"); return; }
+  const row = e.target.closest("button[data-sid]");
+  if (row) return ouvrirFiche(row.dataset.sid);
+  const wl = e.target.closest("[data-page]");
+  if (wl) { e.preventDefault(); const p = CAR.pages[wl.dataset.page]; if (p && p.sections[0]) ouvrirFiche(p.sections[0].id); }
+});
+
+/* ---- my photos: JPEG files in the app's private folder (Photos.java), reduced to 1600 px.
+   Outside the app (PC test) they are kept in memory only. */
+const MEM = { n: 0, items: [] };
+const NAT = window.GaragePhotos;
+async function photosDe(cle) {
+  if (NAT) return JSON.parse(NAT.list(cle)).map(id => ({ id, src: "data:image/jpeg;base64," + NAT.read(id) }));
+  return MEM.items.filter(x => x.cle === cle).map(x => ({ id: x.id, src: x.src }));
+}
+async function ajouterPhoto(cle, dataUrl) {
+  if (NAT) { if (!NAT.add(cle, dataUrl.split(",")[1])) throw new Error("photo non enregistrée"); return; }
+  MEM.items.push({ id: "m" + (++MEM.n), cle, src: dataUrl });
+}
+async function effacerPhoto(id) {
+  if (NAT) { NAT.remove(id); return; }
+  MEM.items = MEM.items.filter(x => x.id !== id);
+}
+async function reduire(file) {
+  const src = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(file); });
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+  const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .85);
+}
+function blocPhotos(cle) {
+  return `<div class="photos" data-cle="${esc(cle)}"><h3>Mes photos</h3><div class="grid"></div>`
+    + `<button class="ico add">+ Ajouter mes photos</button><small>Tes photos ou captures (revue technique, Service Box). Elles restent dans ce téléphone.</small></div>`;
+}
+async function remplirPhotos(box) {
+  if (!box) return;
+  const grid = box.querySelector(".grid"), list = await photosDe(box.dataset.cle);
+  grid.innerHTML = "";
+  for (const ph of list) {
+    const im = document.createElement("img");
+    im.src = ph.src; im.alt = "photo"; im.dataset.pid = ph.id;
+    grid.appendChild(im);
+  }
+  grid.style.display = list.length ? "" : "none";
+}
+let pickBox = null;
+document.addEventListener("click", e => {
+  const add = e.target.closest(".photos .add");
+  if (add) { pickBox = add.closest(".photos"); $("pick").value = ""; $("pick").click(); return; }
+  const im = e.target.closest(".photos .grid img");
+  if (im) {
+    $("zoomImg").src = im.src; $("zoomDel").dataset.pid = im.dataset.pid; $("zoomDel").textContent = "Supprimer";
+    $("zoom").classList.add("on", "photo"); pickBox = im.closest(".photos");
+  }
+});
+$("pick").addEventListener("change", async () => {
+  const box = pickBox, files = [...$("pick").files];
+  if (!box || !files.length) return;
+  for (const f of files) { try { await ajouterPhoto(box.dataset.cle, await reduire(f)); } catch (e) { console.error("photo refusée : " + (e && e.message || e)); } }
+  remplirPhotos(box);
+});
+window.supprimerPhoto = async btn => {
+  if (btn.textContent !== "Toucher encore pour supprimer") { btn.textContent = "Toucher encore pour supprimer"; return; }
+  await effacerPhoto(btn.dataset.pid);
+  $("zoom").classList.remove("on", "big", "photo");
+  remplirPhotos(pickBox);
+};
+
+/* ---- all fiches, with search */
+window.ouvrirListe = function () {
+  const prev = document.querySelector(".screen.on").id;
+  pile.push(() => show(prev));
+  $("listeTitre").textContent = "Fiches " + CAR.name;
+  $("cherche").value = "";
+  remplirListe();
+  show("liste");
+};
+// search field on the car view: opens the fiches list with the keyboard ready
+window.chercherDepuisVue = function () {
+  ouvrirListe();
+  const i = $("cherche");
+  i.focus();
+  setTimeout(() => i.focus(), 60);
+};
+// a short piece of text around the first word found, to see why the fiche matches
+function extrait(md, words) {
+  const txt = md.replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\[\[|\]\]|[*#|]/g, " ").replace(/\s+/g, " ").trim();
+  const n = norm(txt);
+  let at = -1, w0 = "";
+  for (const w of words) { const k = n.indexOf(w); if (k >= 0 && (at < 0 || k < at)) { at = k; w0 = w; } }
+  if (at < 0) return "";
+  let from = Math.max(0, at - 40), to = Math.min(txt.length, at + w0.length + 70);
+  if (from) { const sp = txt.indexOf(" ", from); if (sp >= 0 && sp < at) from = sp + 1; }
+  if (to < txt.length) { const sp = txt.lastIndexOf(" ", to); if (sp > at + w0.length) to = sp; }
+  const part = (from ? "…" : "") + txt.slice(from, to) + (to < txt.length ? "…" : "");
+  let h = esc(part);
+  for (const w of words) {
+    const np = norm(part), k = np.indexOf(w);
+    if (k >= 0) { const raw = part.slice(k, k + w.length); h = h.replace(esc(raw), "<b>" + esc(raw) + "</b>"); }
+  }
+  return h;
+}
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+window.remplirListe = function () {
+  const q = norm($("cherche").value.trim()), words = q.split(/\s+/).filter(Boolean);
+  const box = $("listeCorps");
+  let html = "";
+  for (const page of Object.values(CAR.pages)) {
+    const secs = page.sections.filter(s => !words.length || words.every(w => norm(s.title + " " + s.md + " " + page.title).includes(w)));
+    if (!secs.length) continue;
+    html += `<div class="grp">${esc(page.title)}</div>` + secs.map(s => {
+      const ex = words.length ? extrait(s.md, words) : "";
+      return `<button class="row" data-sid="${esc(s.id)}">${esc(s.title)}${ex ? `<span class="ext">${ex}</span>` : ""}</button>`;
+    }).join("");
+  }
+  box.innerHTML = html || '<p class="note">Rien trouvé.</p>';
+};
+$("listeCorps").addEventListener("click", e => { const r = e.target.closest("[data-sid]"); if (r) ouvrirFiche(r.dataset.sid); });
+
+/* ======================================================================= start, and self test (?test) */
+choix();
+requestAnimationFrame(animPreviews);
+requestAnimationFrame(frame);
+
+window.autoTest = function () {
+  const errors = [];
+  let n = 0;
+  for (const id of Object.keys(G.cars)) {
+    ouvrirVoiture(id);
+    for (const grp of ["outside", "engine"]) for (const [z, info] of Object.entries(CAR[grp])) {
+      if (grp === "outside" && !MODEL.pts.some(p => p[0] === z)) errors.push(`${id} : pas de point pour ${z}`);
+      if (grp === "engine" && !MODEL.bayZones[z]) errors.push(`${id} : pas de pièce sous le capot pour ${z}`); // zones of the fiches
+      for (const sid of info.sections) {
+        if (!trouver(sid)) { errors.push(`${id} : rubrique introuvable ${sid}`); continue; }
+        ouvrirFiche(sid); n++;
+        const html = $("ficheCorps").innerHTML;
+        if (html.length < 80) errors.push(`${id} : fiche vide ${sid}`);
+        if (/\]\(|!\[/.test(html)) errors.push(`${id} : markdown non rendu dans ${sid}`);
+      }
+    }
+    for (const e of CAR.plan) if (!["moteur", "voyant", "filtre_essence"].includes(e.id) && !BAYPTS[e.id]) errors.push(`${id} : ${e.id} absent du moteur 3D`);
+    for (const z of Object.keys(BAYPTS)) if (!CAR.plan.some(e => e.id === z)) errors.push(`${id} : ${z} absent du plan`);
+    for (const z of Object.keys(CAR.inside)) if (!INSPTS[z]) errors.push(`${id} : ${z} absent de l'intérieur 3D`);
+    for (const s of [BAY, INSIDE]) if (s.F.length < 3000 || s.V.flat().some(v => !isFinite(v))) errors.push(`${id} : moteur ou intérieur 3D incomplet`);
+    for (const [s, v, vus] of [[BAY, vueMoteur(), ["filtre_air", "batterie", "calculateur", "frein", "fusibles", "distribution"]], [INSIDE, vueInterieur(), ["sieges", "volant", "autoradio", "facade", "levier"]]]) { // the picture shows the parts
+      const c = { ...cam, ...v }, P = vueP(c, 400, 640), trouves = piecesVues(s, P, oeil(c), 400, 640, 6);
+      for (const z of vus) if (!trouves.has(z)) errors.push(`${id} : ${z} invisible en 3D`);
+      const cv = document.createElement("canvas"); cv.width = 400; cv.height = 640; const x = cv.getContext("2d"); if (drawMoteur(x, s, P, oeil(c), 400, 640)) { const d = x.getImageData(0, 0, 400, 640).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 90) n++; if (n < 5000) errors.push(`${id} : dessin 3D presque vide (${n})`); } }
+    { const vues = new Set(), fiches = new Set(CAR.plan.flatMap(e => e.sections)), ecl = new Set(CAR.plan.flatMap(e => (ECL_DE[e.id] || []).filter(eclDispo)));
+      for (const [type, avant, s, dur] of [["interieur", true, 1, ["sieges", "volant"]], ["interieur", false, 1, ["banquette", "ceintures"]], ["choc", true, 1, ["traverse", "radiateur", "klaxon", "phare_g", "phare_d"]], ["choc", false, 1, ["traverse_ar", "silencieux", "feux_ar", "immat"]], ["dessous", true, 1, ["carter", "boite", "berceau", "triangle", "ligne", "silencieux", "reservoir", "essieu", "frein_main_ar", "tuyaux", "levage", "radiateur"]],
+        ...[1, -1].flatMap(s => [["roue", true, s, ["disque", "etrier", "amort_av", "ressort_av", "triangle", "cardan"]], ["roue", false, s, ["tambour", "amort_ar", "ressort_ar", "essieu", "silentbloc"]]])]) {
+        // every view: parts named, visible, their fiches found, and the way back
+        const nom = `${id} : ${type} ${avant ? "avant" : "arrière"}`; ouvrirPartie(type, avant, s); if (!insideMode || !part) errors.push(nom + " non ouvert");
+        const c = { ...cam, ...vueInterieur() }, P = vueP(c, 400, 640), vus = piecesVues(INSIDE, P, oeil(c), 400, 640, 5);
+        for (const z of Object.keys(INSPTS)) { const i = part.noms[z]; vues.add(z); if (!i) { errors.push(`${nom}, ${z} sans nom`); continue; } i.sections.forEach(q => { fiches.add(q); if (!trouver(q)) errors.push(`${nom}, fiche ${q}`); }); (ECL_DE[z] || []).filter(eclDispo).forEach(e => ecl.add(e)); }
+        for (const z of dur) if (!vus.has(z)) errors.push(`${nom}, ${z} invisible`);
+        retour(); if (insideMode || part || INSIDE !== CABINE) errors.push(nom + " non refermé"); }
+      for (const d of [CAR.roue, CAR.choc, CAR.dessous]) for (const [z, i] of Object.entries(d)) if (!vues.has(z) || !i.sections.length) errors.push(`${id} : ${z} absent des vues`);
+      // nothing lost with the dots: every fiche and exploded view they opened is on a part
+      for (const [z, i] of Object.entries(CAR.outside)) { for (const q of i.sections) if (!fiches.has(q)) errors.push(`${id} : fiche ${q} (${z}) sur aucune pièce`); for (const e of (ECL_DE[z] || []).filter(eclDispo)) if (!ecl.has(e)) errors.push(`${id} : vue éclatée ${e} (${z}) sur aucune pièce`); }
+      // the finger on the closed car
+      for (const [yaw, pt, veut] of [[-.6, "capot", "capot,true"], [-.6, "porte", "interieur,true"], [-.6, "phares", "capot,true"], [-.6, "freins_av", "roue,true"], [-.6, "freins_ar", "roue,false"], [-1.2, "klaxon", "choc,true"], [.9, "feux_ar", "choc,false"]]) {
+        const c = { ...cam, yaw, pitch: .3, zoom: 1, look: [0, 0, .7] }, P = vueP(c, 400, 640), q = MODEL.pts.filter(p => p[0] === pt).map(p => P(p[1])).sort((a, b) => a[2] - b[2])[0], z = zoneFil(FIL, P, oeil(c), q[0], q[1]);
+        if (!z || z.slice(0, 2).join() !== veut) errors.push(`${id} : toucher ${pt} ouvre ${z}`); }
+      { const c = { ...cam, yaw: 0, pitch: .1, zoom: 1, look: [0, 0, .7] }, P = vueP(c, 400, 640), q = P([FIL.L / 2 - 2.55, -.8, .75]), z = zoneFil(FIL, P, oeil(c), q[0], q[1]); if (!z || z[0] !== "interieur" || z[1]) errors.push(`${id} : porte arrière ouvre ${z}`); }
+      { const c = { ...cam, yaw: -.6, pitch: -.6, zoom: 1, look: [0, 0, .7] }, P = vueP(c, 400, 640), q = P([.1, 0, .2]), z = zoneFil(FIL, P, oeil(c), q[0], q[1]); if (!z || z[0] !== "dessous") errors.push(`${id} : toucher le dessous ouvre ${z}`); } }
+    { // every part name of the plan is readable: no label over another one
+      ouvrirPlan(); const bb = [...$("planSvg").querySelectorAll("text.lab")].map(t => [t.textContent, t.getBoundingClientRect()]), pl = $("planSvg").getBoundingClientRect();
+      bb.forEach(([a, r], i) => { if (r.left < pl.left || r.right > pl.right) errors.push(`${id} : plan, nom coupé ${a}`); for (const [b, q] of bb.slice(i + 1)) if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 2 && q.top < r.bottom - 2) errors.push(`${id} : plan, ${a} sur ${b}`); }); retour(); }
+    for (const e of CAR.plan) for (const sid of e.sections) if (!trouver(sid)) errors.push(`${id} : plan, rubrique introuvable ${sid}`);
+    for (const eid of Object.keys(window.ECLATES || {}).filter(eclDispo)) {
+      ouvrirEclate(eid);
+      if (ECL.parts.some((p, i) => ECL.parts.findIndex(q => q.n === p.n) !== i)) errors.push(`${id} : ${eid}, numéro en double`);
+      if ($("eclSvg").querySelectorAll(".part").length < 3) errors.push(`${id} : vue éclatée vide ${eid}`);
+      for (const p of ECL._parts) if (p.fiche && !ficheDe(p.fiche)) errors.push(`${id} : ${eid}, pièce ${p.n} sans fiche`);
+      for (const st of ECL.steps) for (const n of st.p) if (!ECL.parts.some(p => p.n === n)) errors.push(`${id} : ${eid}, étape vers pièce ${n} absente`);
+      eclAller(999); eclAller(0);
+      retour();
+    }
+    for (const z of Object.keys(ECL_DE)) for (const e of ECL_DE[z]) if (!ECLATES[e]) errors.push(`vue éclatée inconnue ${e}`);
+    // search from the car view: opens the list, finds the oil change with a highlighted excerpt
+    while (window.retour()) { /* back to the car choice */ }
+    ouvrirVoiture(id); chercherDepuisVue();
+    if (!$("liste").classList.contains("on")) errors.push(`${id} : la recherche n'ouvre pas la liste`);
+    $("cherche").value = "vidange"; remplirListe();
+    if (!$("listeCorps").querySelector(".row .ext b")) errors.push(`${id} : recherche vidange sans résultat ni extrait`);
+    $("cherche").value = "zzqqxx"; remplirListe();
+    if ($("listeCorps").querySelector(".row")) errors.push(`${id} : recherche absurde avec résultats`);
+    retour();
+    if (!$("vue").classList.contains("on")) errors.push(`${id} : retour de la recherche pas sur la voiture`);
+    ouvrirCapot(); anim = null; ouvrirPlan();
+    if ($("planSvg").querySelectorAll(".el.hot").length < 15) errors.push(`${id} : plan presque vide`);
+    for (const seg of [...MODEL.body, ...MODEL.hood, ...MODEL.engine]) if (seg.flat().some(v => !isFinite(v))) { errors.push(`${id} : coordonnée invalide`); break; }
+    if (FIL.lines.length < 60 || FIL.lines.some(l => l.pts.some(([p, n]) => [...p, ...n].some(v => !isFinite(v))))) errors.push(`${id} : voiture en fil de fer incomplète`);
+    while (window.retour()) { /* back to the car choice */ }
+  }
+  return { fiches: n, errors };
+};
+const qs = new URLSearchParams(location.search);
+if (qs.has("test")) {
+  const r = window.autoTest();
+  (async () => {
+    try {
+      const c = document.createElement("canvas"); c.width = 40; c.height = 30;
+      const bin = atob(c.toDataURL("image/png").split(",")[1]), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const small = await reduire(new File([arr], "t.png", { type: "image/png" }));
+      if (!small.startsWith("data:image/jpeg")) r.errors.push("photo non réduite");
+      await ajouterPhoto("test|photo", small);
+      // the gallery of a fiche: add, open, delete twice -> empty
+      ouvrirVoiture("107"); ouvrirFiche(Object.values(CAR.pages)[0].sections[0].id);
+      const box = $("ficheCorps").querySelector(".photos");
+      await ajouterPhoto(box.dataset.cle, small); await remplirPhotos(box);
+      if (box.querySelectorAll("img").length !== 1) r.errors.push("galerie : photo absente");
+      box.querySelector(".grid img").click(); $("zoomDel").click(); $("zoomDel").click();
+      await new Promise(ok => setTimeout(ok, 200));
+      if ($("ficheCorps").querySelectorAll(".photos img").length) r.errors.push("galerie : photo pas effacée à l'écran");
+      while (window.retour()) { /* back */ }
+      const l = await photosDe("test|photo");
+      if (!l.length) r.errors.push("photo non enregistrée");
+      for (const ph of l) await effacerPhoto(ph.id);
+      if ((await photosDe("test|photo")).length) r.errors.push("photo non effacée");
+    } catch (e) { r.errors.push("photos : " + e); }
+    document.title = "TEST " + JSON.stringify(r);
+  })();
+}
+if (qs.has("car")) {
+  ouvrirVoiture(qs.get("car"));
+  touched = true;
+  if (qs.has("yaw")) cam.yaw = +qs.get("yaw");
+  if (qs.has("pitch")) cam.pitch = +qs.get("pitch");
+  if (qs.has("capot")) { ouvrirCapot(); anim = null; const v = vueMoteur(); hoodA = v.hood; delete v.hood; Object.assign(cam, v); }
+  if (qs.has("interieur")) { ouvrirInterieur(); anim = null; const v = vueInterieur(); insA = 1; delete v.ins; Object.assign(cam, v); }
+  if (qs.has("plan")) ouvrirPlan();
+  if (qs.has("notr")) document.body.classList.add("notr");
+  if (qs.has("ecl")) { ouvrirEclate(qs.get("ecl")); if (qs.has("etat")) eclAller(+qs.get("etat")); }
+  if (qs.has("zone")) toucherPoint(qs.get("zone"));
+  if (qs.has("fiche")) ouvrirFiche(qs.get("fiche"));
+}
+</script>
+</body>
+</html>
